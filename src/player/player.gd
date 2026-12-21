@@ -1,7 +1,8 @@
 class_name Player
 extends Node
 
-const SCENE: PackedScene = preload("res://src/player/player.tscn")
+static func get_scene() -> PackedScene:
+	return load("res://src/player/player.tscn") as PackedScene
 
 ## eg Steam:steam_id
 #var name: String
@@ -11,7 +12,7 @@ var peer_id: int
 var current_character_id: String
 var steam_name: String
 
-@onready var server: Server = $/root/Game/Server
+@onready var server: Server = get_node_or_null("/root/Game/Server") as Server
 
 
 ## for serializing

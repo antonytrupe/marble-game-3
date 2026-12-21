@@ -58,6 +58,25 @@ func test_persist_uses_versioned_data_in_the_shared_entity_table() -> void:
 	assert_str(rows[0].entity_key).is_equal("%s/VersionedAcorn" % get_path())
 
 
+func test_player_persistence_emits_confirmation_after_commit() -> void:
+	var player: Player = auto_free(Player.get_scene().instantiate())
+	add_child(player)
+	player.name = "PersistedClient"
+	var persisted_entities: Array[Dictionary] = []
+	persistance.entity_persisted.connect(
+		func(entity_key: String, data: Dictionary) -> void:
+			persisted_entities.append({"entity_key": entity_key, "data": data})
+	)
+
+	persistance.call("_persist", player)
+
+	assert_bool(persistance.call("_flush_dirty")).is_true()
+	assert_int(persisted_entities.size()).is_equal(1)
+	assert_str(persisted_entities[0].entity_key).is_equal("%s/PersistedClient" % get_path())
+	assert_str(persisted_entities[0].data.scene_file_path).is_equal("res://src/player/player.tscn")
+	assert_int(db.select_rows("entities", "", ["entity_key"]).size()).is_equal(1)
+
+
 func test_snapshot_persists_latest_state_and_coalesces_dirty_signals() -> void:
 	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
 	add_child(acorn)

@@ -34,6 +34,7 @@ func _persistance_signals() -> void:
 	Persistance.load_started.connect(_clear_persisted_objects)
 	Persistance.load_object.connect(_load_object)
 	Persistance.load_finished.connect(_load_finished)
+	Persistance.entity_persisted.connect(_on_entity_persisted)
 
 
 func _load_finished() -> void:
@@ -89,6 +90,35 @@ func _load_object(object_name: String, data: Dictionary) -> void:
 
 func _persist() -> void:
 	Persistance.snapshot()
+
+
+func _on_entity_persisted(entity_key: String, data: Dictionary) -> void:
+	var scene_file_path: String = str(data.get("scene_file_path", ""))
+	var message: String
+	match scene_file_path:
+		"res://src/player/player.tscn":
+			message = "Client persisted: %s" % str(data.get("name", entity_key))
+		"res://src/character/character.tscn":
+			var player_id: String = str(data.get("player_id", ""))
+			var player: Player = players.get_node_or_null(NodePath(player_id)) as Player
+			if player_id.is_empty() or not player or player.current_character_id != str(data.get("name", "")):
+				return
+			var player_name: String = str(data.get("player_name", ""))
+			message = "Character persisted: %s" % str(data.get("name", entity_key))
+			if not player_name.is_empty():
+				message += " (client: %s)" % player_name
+		_:
+			return
+
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_report_persisted.rpc(message)
+	else:
+		_report_persisted(message)
+
+
+@rpc("authority", "call_local", "reliable")
+func _report_persisted(message: String) -> void:
+	Debug.info.emit([message])
 
 
 func quit() -> void:
@@ -549,7 +579,7 @@ func _spawn_mob(count: int, center: Vector3) -> void:
 ## peer_id from multiplayer_peer
 ## player_id Steam:steam_id
 func _create_player(peer_id: int, player_id: String) -> Player:
-	var p: Player = Player.SCENE.instantiate()
+	var p: Player = Player.get_scene().instantiate()
 	p.peer_id = peer_id
 	p.name = player_id
 	var c: MarbleCharacter = _create_character(peer_id)

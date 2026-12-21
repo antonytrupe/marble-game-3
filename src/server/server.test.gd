@@ -95,6 +95,31 @@ func test_spawn_spring_adds_it_to_terra() -> void:
 	assert_object(_world.terra.get_child(0)).is_instanceof(Spring)
 
 
+func test_only_current_character_persistence_is_reported() -> void:
+	var player: Player = Player.new()
+	player.name = "ENet_42"
+	player.current_character_id = "CurrentCharacter"
+	_server.players.add_child(player)
+	var notices: Array[Array] = []
+	var listener: Callable = func(message: Array) -> void: notices.append(message)
+	Debug.info.connect(listener)
+
+	_server._on_entity_persisted("old", {
+		"scene_file_path": "res://src/character/character.tscn",
+		"name": "OldCharacter",
+		"player_id": player.name,
+	})
+	_server._on_entity_persisted("current", {
+		"scene_file_path": "res://src/character/character.tscn",
+		"name": "CurrentCharacter",
+		"player_id": player.name,
+	})
+
+	Debug.info.disconnect(listener)
+	assert_int(notices.size()).is_equal(1)
+	assert_that(notices[0][0]).contains("CurrentCharacter")
+
+
 func test_create_character_assigns_multiplayer_authority() -> void:
 	_server.world = _world
 	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())

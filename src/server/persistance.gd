@@ -11,6 +11,7 @@ signal load_started
 signal load_finished
 signal new_game
 signal load_object(name: String, data: Dictionary)
+signal entity_persisted(entity_key: String, data: Dictionary)
 
 var _db: SQLite
 var _dirty_entities: Dictionary = {}
@@ -263,6 +264,7 @@ func _flush_dirty() -> bool:
 	else:
 		for write: Dictionary in writes:
 			_dirty_entities.erase(write.entity_key)
+			entity_persisted.emit(write.entity_key, SERIALIZER.decode_data(write.data))
 		for entity_key: String in deletes:
 			_dirty_deletes.erase(entity_key)
 	_is_flushing = false
