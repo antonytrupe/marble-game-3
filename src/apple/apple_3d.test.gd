@@ -152,3 +152,81 @@ func test_physics_freeze_on_floor() -> void:
 
 	_runner.simulate_frames(1)
 	assert_bool(apple.freeze).is_false()
+
+
+func test_start_turn_falls_only_after_maturity() -> void:
+	var apple: Apple3D = _runner.scene() as Apple3D
+	apple.freeze = true
+	apple.item.age.age = apple.maturity
+
+	apple._start_turn([])
+	assert_bool(apple.freeze).is_true()
+
+	apple.item.age.age += 1
+	apple._start_turn([])
+	assert_bool(apple.freeze).is_false()
+	assert_bool(apple.contact_monitor).is_true()
+	assert_int(apple.max_contacts_reported).is_equal(4)
+
+
+func test_start_turn_does_not_fall_when_on_floor() -> void:
+	var apple: Apple3D = _runner.scene() as Apple3D
+	apple._is_on_floor = true
+	apple.item.age.age = apple.maturity + 1
+	apple.freeze = true
+	apple.contact_monitor = false
+	apple.max_contacts_reported = 0
+
+	apple._start_turn([])
+
+	assert_bool(apple.freeze).is_true()
+	assert_bool(apple.contact_monitor).is_false()
+	assert_int(apple.max_contacts_reported).is_equal(0)
+
+
+func test_pick_up_is_available_only_for_pick_up_subjects() -> void:
+	var apple: Apple3D = _runner.scene() as Apple3D
+
+	assert_that(apple.get_subject_verbs()).is_empty()
+	assert_int(apple.get_object_verbs(["pick_up"]).size()).is_equal(1)
+	assert_that(apple.get_object_verbs(["other"])).is_empty()
+	assert_that(apple.pick_up(MarbleCharacter.INTERACT.RIGHT, [])).is_equal([apple])
+
+
+func test_calculate_warp_uses_closest_monument_or_default() -> void:
+	var apple: Apple3D = _runner.scene() as Apple3D
+	apple.position = Vector3.ZERO
+	var near_monument: WarpMonument = WarpMonument.new()
+	var far_monument: WarpMonument = WarpMonument.new()
+	near_monument.add_child(near_monument.age)
+	far_monument.add_child(far_monument.age)
+	near_monument.position = Vector3(2.0, 0.0, 0.0)
+	far_monument.position = Vector3(10.0, 0.0, 0.0)
+	near_monument.warp_speed = 8
+	far_monument.warp_speed = 60
+	apple.warp_detector.warp_monuments = {"near": near_monument, "far": far_monument}
+
+	apple.calculate_warp()
+	var closest_warp_speed: float = apple.item.warp_speed
+
+	apple.warp_detector.warp_monuments.clear()
+	apple.calculate_warp()
+	var default_warp_speed: float = apple.item.warp_speed
+	near_monument.free()
+	far_monument.free()
+
+	assert_float(closest_warp_speed).is_equal(8.0)
+	assert_float(default_warp_speed).is_equal(1.0)
+
+
+func test_load_restores_transform_and_item_state() -> void:
+	var apple: Apple3D = _runner.scene() as Apple3D
+	var expected_transform: Transform3D = Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
+
+	apple.load_pre_ready({"transform": var_to_str(expected_transform)})
+	apple.load_post_ready({"age": 42.0, "warp_speed": 3.0, "turn": 7})
+
+	assert_that(apple.transform).is_equal(expected_transform)
+	assert_float(apple.item.age.age).is_equal(42.0)
+	assert_float(apple.item.warp_speed).is_equal(3.0)
+	assert_int(apple.turn).is_equal(7)
