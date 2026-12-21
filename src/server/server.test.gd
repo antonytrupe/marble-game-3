@@ -95,6 +95,13 @@ func test_spawn_spring_adds_it_to_terra() -> void:
 	assert_object(_world.terra.get_child(0)).is_instanceof(Spring)
 
 
+func test_create_character_assigns_multiplayer_authority() -> void:
+	_server.world = _world
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	var character: MarbleCharacter = _server._create_character(42)
+	assert_int(character.get_multiplayer_authority()).is_equal(42)
+
+
 # --- Tests for Steam/ENet networking changes ---
 
 func test_use_steam_defaults_to_true() -> void:

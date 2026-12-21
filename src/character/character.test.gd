@@ -36,6 +36,14 @@ func test_initial_state() -> void:
 	assert_bool(instance.raycast.is_processing()).is_false()
 
 
+func test_load_pre_ready_without_multiplayer() -> void:
+	var detached: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
+	assert_that(detached.is_server()).is_false()
+	detached.load_pre_ready({"max_health": 150.0, "health": 60.0})
+	assert_float(detached.max_health).is_equal(150.0)
+	assert_float(detached.health).is_equal(60.0)
+
+
 func test_damage_reduces_health_without_going_below_zero() -> void:
 	assert_float(instance.take_damage(30.0)).is_equal(30.0)
 	assert_float(instance.health).is_equal(70.0)
@@ -50,6 +58,88 @@ func test_healing_is_limited_by_max_health() -> void:
 	assert_float(instance.health).is_equal(70.0)
 	assert_float(instance.heal(100.0)).is_equal(30.0)
 	assert_float(instance.health).is_equal(instance.max_health)
+
+
+func test_client_cannot_apply_damage() -> void:
+	do_return(false).on(instance).is_server()
+	assert_float(instance.take_damage(30.0)).is_equal(0.0)
+	assert_float(instance.health).is_equal(100.0)
+
+
+func test_client_cannot_set_health_directly() -> void:
+	do_return(false).on(instance).is_server()
+	instance.health = 50.0
+	assert_float(instance.health).is_equal(100.0)
+
+
+func test_client_cannot_receive_inventory_items() -> void:
+	do_return(false).on(instance).is_server()
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
+	instance.receive_item(trinket)
+	assert_that(instance.right_inventory).is_null()
+	assert_that(instance.left_inventory).is_null()
+
+
+func test_client_cannot_remove_turn_actions() -> void:
+	do_return(false).on(instance).is_server()
+	instance.action_remove()
+	assert_that(instance.actions).is_empty()
+
+
+func test_client_cannot_move_character() -> void:
+	do_return(false).on(instance).is_server()
+	instance.server_move(Vector2.RIGHT)
+	assert_that(instance.velocity).is_equal(Vector3.ZERO)
+
+
+func test_client_cannot_change_character_mode() -> void:
+	do_return(false).on(instance).is_server()
+	instance.server_set_mode(MarbleCharacter.MODE.HUSTLE)
+	assert_that(instance.mode).is_equal(MarbleCharacter.MODE.WALK)
+
+
+func test_client_cannot_jump_character() -> void:
+	do_return(false).on(instance).is_server()
+	instance.flying = true
+	instance.server_jump()
+	assert_float(instance.velocity.y).is_equal(0.0)
+
+
+func test_client_cannot_toggle_flying() -> void:
+	do_return(false).on(instance).is_server()
+	instance.flying = true
+	instance.server_fly()
+	assert_that(instance.flying).is_true()
+
+
+func test_client_cannot_turn_character() -> void:
+	do_return(false).on(instance).is_server()
+	instance.server_turn(Vector2.RIGHT)
+	assert_float(instance.rotation.y).is_equal(0.0)
+
+
+func test_character_rpc_requires_owning_peer_id() -> void:
+	instance.set_multiplayer_authority(42)
+	assert_that(instance._is_authorized_rpc_sender(42)).is_true()
+	assert_that(instance._is_authorized_rpc_sender(43)).is_false()
+
+
+func test_server_set_mode_rejects_invalid_mode() -> void:
+	do_return(true).on(instance).is_server()
+	instance.server_set_mode(3)
+	assert_that(instance.mode).is_equal(MarbleCharacter.MODE.WALK)
+
+
+func test_server_move_rejects_out_of_range_input() -> void:
+	do_return(true).on(instance).is_server()
+	instance.server_move(Vector2(2.0, 0.0))
+	assert_that(instance.velocity).is_equal(Vector3.ZERO)
+
+
+func test_server_move_rejects_non_finite_input() -> void:
+	do_return(true).on(instance).is_server()
+	instance.server_move(Vector2(INF, 0.0))
+	assert_that(instance.velocity).is_equal(Vector3.ZERO)
 
 
 func test_lowering_max_health_clamps_current_health() -> void:
