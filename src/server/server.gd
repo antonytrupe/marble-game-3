@@ -554,63 +554,88 @@ func _create_player(peer_id: int, player_id: String) -> Player:
 
 func get_steam_id(peer_id: int) -> int:
 	var peer: SteamMultiplayerPeer = multiplayer.multiplayer_peer as SteamMultiplayerPeer
-	if peer is SteamMultiplayerPeer:
-		return (peer as SteamMultiplayerPeer).get_steam_id_for_peer_id(peer_id)
-	return 0
+	if not peer:
+		return 0
+	return peer.get_steam_id_for_peer_id(peer_id)
+
+
+## Steam IDs survive peer reassignment; ENet peer IDs are only session-scoped identities.
+func _get_player_identity(peer_id: int) -> Dictionary:
+	var player_id: String
+	var display_name: String = "Player_%s" % peer_id
+	if use_steam:
+		var steam_id: int = get_steam_id(peer_id)
+		if steam_id == 0:
+			player_id = "SteamPeer_%s" % peer_id
+		else:
+			player_id = "Steam_%s" % steam_id
+			if Steam.isSteamRunning():
+				display_name = Steam.getFriendPersonaName(steam_id)
+				if display_name.is_empty():
+					display_name = "Player_%s" % peer_id
+	else:
+		player_id = "ENet_%s" % peer_id
+	return {"player_id": player_id, "display_name": display_name}
 
 
 ## peer_id from multiplayer_peer, 1 for host
 func _on_peer_connected(peer_id: int=1) -> void:
-	#debug("Peer connected with ID: %s" % peer_id)
-	var steam_id: int = 0
-	var friend_name: String = ""
-	if use_steam and multiplayer.has_multiplayer_peer():
-		#var peer: SteamMultiplayerPeer = multiplayer.multiplayer_peer as SteamMultiplayerPeer
-		#if peer:
-		steam_id = get_steam_id(peer_id)
-		#debug("steam id: %s" % steam_id)
-		if steam_id != 0:
-			friend_name = Steam.getFriendPersonaName(steam_id)
-	#debug("friend_name: %s" % friend_name)
-
-	var player_id: String
-	if use_steam:
-		player_id = "Steam_" + str(steam_id)
-	else:
-		player_id = "ENet_" + str(peer_id)
-		friend_name = "Player_" + str(peer_id)
-	# see if the player exists already
-	var p: Player
-	if players.has_node(player_id):
-		#Debug.info.emit("found player")
-		p = players.get_node(player_id)
-	else:
+	var identity: Dictionary = _get_player_identity(peer_id)
+	var player_id: String = identity.player_id
+	var p: Player = players.get_node_or_null(player_id) as Player
+	if not p:
 		p = _create_player(peer_id, player_id)
-	#players.add_child( p)
 
+	for old_peer_id: Variant in connected_players.keys():
+		if connected_players[old_peer_id] == p:
+			connected_players.erase(old_peer_id)
 	p.peer_id = peer_id
 	connected_players[peer_id] = p
+
+	var c: MarbleCharacter = world.characters.get_node_or_null(p.current_character_id) as MarbleCharacter
+	if c and c.player_id != "" and c.player_id != p.name:
+		c = null
+	if not c:
+		for character_id: String in p.characters:
+			var saved_character: MarbleCharacter = world.characters.get_node_or_null(character_id) as MarbleCharacter
+			if saved_character and (saved_character.player_id == "" or saved_character.player_id == p.name):
+				c = saved_character
+				break
+	if not c:
+		c = _create_character(peer_id)
+		p.characters.append(c.name)
+	p.current_character_id = c.name
+	if not p.characters.has(c.name):
+		p.characters.append(c.name)
+	c.player_id = p.name
+	c.set_multiplayer_authority(peer_id)
+	c.player_name = identity.display_name
+	c._update_label()
+	Persistance.persist.emit(c)
+	Persistance.persist.emit(p)
+
 	if peer_id == 1:
 		client.set_current_character(p.current_character_id)
-	else:
+	elif multiplayer.has_multiplayer_peer():
 		client.set_current_character.rpc_id(peer_id, p.current_character_id)
 
-	#set the player_name of the character
-	var c: MarbleCharacter = world.characters.get_node(p.current_character_id)
-	c.set_multiplayer_authority(peer_id)
-	c.player_name = friend_name
-	c._update_label()
-
 func _on_peer_disconnected(peer_id: int) -> void:
-	#debug("Peer disconnected with ID: %s" % peer_id)
-	var p: Player = connected_players[peer_id]
-	var c: MarbleCharacter = world.characters.get_node(p.current_character_id)
-	#"clear" the player_name of the character
-	c.player_name = "(%s)" % c.player_name
+	var p: Player = connected_players.get(peer_id) as Player
+	connected_players.erase(peer_id)
+	if not p or p.peer_id != peer_id:
+		return
+
+	p.peer_id = 0
+	Persistance.persist.emit(p)
+	var c: MarbleCharacter = world.characters.get_node_or_null(p.current_character_id) as MarbleCharacter
+	if not c:
+		return
+	if c.get_multiplayer_authority() == peer_id:
+		c.set_multiplayer_authority(1)
+	if not c.player_name.is_empty() and (not c.player_name.begins_with("(") or not c.player_name.ends_with(")")):
+		c.player_name = "(%s)" % c.player_name
 	Persistance.persist.emit(c)
 	c._update_label()
-
-	connected_players.erase(peer_id)
 
 
 func _spawn_trinkets(count: int, center: Vector3) -> void:

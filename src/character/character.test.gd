@@ -487,3 +487,61 @@ func test_faction_manager_caps_dense_cell_pair_evaluation() -> void:
 	manager._rebuild_forces()
 	assert_int(FactionMovementManager.MAX_PAIRS_PER_CELL).is_greater(0)
 	assert_int(manager._forces.size()).is_less_equal(80)
+
+
+func test_health_changes_emit_health_changed_and_died_once() -> void:
+	var health_changes: Array[Vector2] = []
+	var death_events: Array[bool] = []
+	instance.health_changed.connect(func(previous_health: float, current_health: float) -> void:
+		health_changes.append(Vector2(previous_health, current_health))
+	)
+	instance.died.connect(func() -> void:
+		death_events.append(true)
+	)
+
+	instance.health = 35.0
+	instance.health = 0.0
+	instance.health = 0.0
+
+	assert_that(health_changes).is_equal([Vector2(100.0, 35.0), Vector2(35.0, 0.0)])
+	assert_int(death_events.size()).is_equal(1)
+
+
+func test_server_move_scales_speed_and_caps_warp_multiplier() -> void:
+	do_return(true).on(instance).is_server()
+	instance.mode = MarbleCharacter.MODE.HUSTLE
+	instance.warp_speed = 100
+
+	instance.server_move(Vector2.RIGHT)
+
+	assert_float(instance.velocity.x).is_equal(50.0)
+	assert_float(instance.velocity.z).is_equal(0.0)
+
+
+func test_camera_zoom_does_not_move_camera_in_front_of_character() -> void:
+	instance.camera.position = Vector3(0.0, 0.0, 1.0)
+
+	instance.camera_zoom(-100.0)
+
+	assert_float(instance.camera.position.z).is_equal(0.0)
+
+
+func test_load_pre_ready_restores_transform_and_player_id() -> void:
+	var detached: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
+	var expected_transform: Transform3D = Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
+
+	detached.load_pre_ready({"transform": var_to_str(expected_transform), "player_id": "Steam_123"})
+
+	assert_that(detached.transform).is_equal(expected_transform)
+	assert_str(detached.player_id).is_equal("Steam_123")
+
+
+func test_scene_has_character_and_persistence_groups_with_capsule_collision() -> void:
+	var character: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
+	var collision: CollisionShape3D = character.get_node("CollisionShape3D") as CollisionShape3D
+
+	assert_bool(character.is_in_group("character")).is_true()
+	assert_bool(character.is_in_group("persist")).is_true()
+	assert_bool(collision.shape is CapsuleShape3D).is_true()
+	assert_float((collision.shape as CapsuleShape3D).radius).is_equal(0.5)
+	assert_float((collision.shape as CapsuleShape3D).height).is_equal_approx(1.8, 0.0001)

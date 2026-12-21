@@ -172,9 +172,10 @@ func test_on_peer_connected_steam_player_id_format() -> void:
 	character.name = "test_char"
 	_world.characters.add_child(character)
 	_server.use_steam = true
+	do_return(123).on(_server).get_steam_id(any_int())
 
 	var player: Player = Player.new()
-	player.name = "Steam_0"
+	player.name = "Steam_123"
 	player.peer_id = 1
 	player.current_character_id = "test_char"
 	_server.players.add_child(player)
@@ -183,7 +184,122 @@ func test_on_peer_connected_steam_player_id_format() -> void:
 
 	assert_bool(_server.connected_players.has(1)).is_true()
 	assert_object(_server.connected_players[1]).is_same(player)
-	assert_str(_server.connected_players[1].name).is_equal("Steam_0")
+	assert_str(_server.connected_players[1].name).is_equal("Steam_123")
+
+
+func test_steam_identity_is_stable_across_peer_ids_but_enet_identity_is_not() -> void:
+	_server.use_steam = true
+	do_return(123).on(_server).get_steam_id(any_int())
+	var steam_identity_a: Dictionary = _server._get_player_identity(42)
+	var steam_identity_b: Dictionary = _server._get_player_identity(43)
+	assert_str(steam_identity_a.player_id).is_equal("Steam_123")
+	assert_str(steam_identity_b.player_id).is_equal("Steam_123")
+
+	_server.use_steam = false
+	var enet_identity_a: Dictionary = _server._get_player_identity(42)
+	var enet_identity_b: Dictionary = _server._get_player_identity(43)
+	assert_str(enet_identity_a.player_id).is_equal("ENet_42")
+	assert_str(enet_identity_b.player_id).is_equal("ENet_43")
+
+
+func test_steam_identity_without_steam_id_is_scoped_to_peer_id() -> void:
+	_server.use_steam = true
+	do_return(0).on(_server).get_steam_id(any_int())
+
+	var identity_a: Dictionary = _server._get_player_identity(42)
+	var identity_b: Dictionary = _server._get_player_identity(43)
+	assert_str(identity_a.player_id).is_equal("SteamPeer_42")
+	assert_str(identity_b.player_id).is_equal("SteamPeer_43")
+
+
+func test_reconnect_reuses_steam_player_after_host_peer_reassignment() -> void:
+	_server.use_steam = true
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "reconnect_character"
+	character.player_id = "Steam_123"
+	character.player_name = "(Original Name)"
+	character.set_multiplayer_authority(42)
+	_world.characters.add_child(character)
+
+	var player: Player = Player.new()
+	player.name = "Steam_123"
+	player.peer_id = 42
+	player.characters.append(character.name)
+	player.current_character_id = character.name
+	_server.players.add_child(player)
+	_server.connected_players[42] = player
+	do_return(123).on(_server).get_steam_id(any_int())
+
+	_server._on_peer_disconnected(42)
+	_server._on_peer_connected(1)
+
+	assert_bool(_server.connected_players.has(42)).is_false()
+	assert_object(_server.connected_players[1]).is_same(player)
+	assert_int(player.peer_id).is_equal(1)
+	assert_int(character.get_multiplayer_authority()).is_equal(1)
+	assert_str(character.player_id).is_equal(player.name)
+	assert_str(character.player_name).is_equal("Player_1")
+
+	_server.connected_players[42] = player
+	_server._on_peer_disconnected(42)
+	assert_int(player.peer_id).is_equal(1)
+	assert_int(character.get_multiplayer_authority()).is_equal(1)
+	assert_str(character.player_name).is_equal("Player_1")
+
+
+func test_disconnect_ignores_unknown_peer() -> void:
+	_server._on_peer_disconnected(99)
+
+	assert_bool(_server.connected_players.has(99)).is_false()
+
+
+func test_disconnect_releases_character_authority_and_clears_peer_id() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "disconnect_character"
+	character.player_id = "ENet_42"
+	character.player_name = "Player_42"
+	character.set_multiplayer_authority(42)
+	_world.characters.add_child(character)
+
+	var player: Player = Player.new()
+	player.name = "ENet_42"
+	player.peer_id = 42
+	player.current_character_id = character.name
+	_server.players.add_child(player)
+	_server.connected_players[42] = player
+
+	_server._on_peer_disconnected(42)
+
+	assert_bool(_server.connected_players.has(42)).is_false()
+	assert_int(player.peer_id).is_equal(0)
+	assert_int(character.get_multiplayer_authority()).is_equal(1)
+	assert_str(character.player_id).is_equal(player.name)
+	assert_str(character.player_name).is_equal("(Player_42)")
+	_server._on_peer_disconnected(42)
+	assert_str(character.player_name).is_equal("(Player_42)")
+
+
+func test_disconnect_ignores_stale_peer_mapping() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "reconnected_character"
+	character.player_id = "Steam_123"
+	character.player_name = "Current Name"
+	character.set_multiplayer_authority(43)
+	_world.characters.add_child(character)
+
+	var player: Player = Player.new()
+	player.name = "Steam_123"
+	player.peer_id = 43
+	player.current_character_id = character.name
+	_server.players.add_child(player)
+	_server.connected_players[42] = player
+
+	_server._on_peer_disconnected(42)
+
+	assert_bool(_server.connected_players.has(42)).is_false()
+	assert_int(player.peer_id).is_equal(43)
+	assert_int(character.get_multiplayer_authority()).is_equal(43)
+	assert_str(character.player_name).is_equal("Current Name")
 
 
 func test_chat_routes_to_enet_player() -> void:
