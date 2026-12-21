@@ -237,6 +237,13 @@ func test_faction_persisted_in_data() -> void:
 	assert_that(data.has("faction_relations")).is_true()
 
 
+func test_camera_transforms_are_not_persisted_with_character() -> void:
+	var data: Dictionary = instance.get_data()
+	assert_that(data.has("transform")).is_true()
+	assert_that(data.has("camera_pivot_transform")).is_false()
+	assert_that(data.has("camera_transform")).is_false()
+
+
 func test_default_relations_for_none_faction() -> void:
 	assert_float(instance.faction.get_relation("Crimson Covenant")).is_equal(0.0)
 	assert_float(instance.faction.get_relation("Azure Alliance")).is_equal(0.0)

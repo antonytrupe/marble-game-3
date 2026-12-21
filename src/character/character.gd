@@ -556,13 +556,9 @@ func server_turn(value: Vector2) -> void:
 	#if !is_server():
 	#return
 	character.rotate_y(-value.x * .005)
-	_rotate_camera(value)
 
 
-@rpc("any_peer", "call_local")
-func server_camera_zoom(scroll_amount: float) -> void:
-	#if !is_server():
-	#return
+func camera_zoom(scroll_amount: float) -> void:
 	var distance: float = max(camera.position.length(), 2.0)
 	var direction: Vector3 = camera.transform.basis.z
 	camera.position += direction * scroll_amount * .1 * distance
