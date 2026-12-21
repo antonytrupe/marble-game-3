@@ -6,6 +6,24 @@ extends Node
 @onready var client: Client = %Client
 @onready var main_menu: Control = %MainMenu
 @onready var join_friends_container: Container = %JoinFriendsContainer
+@onready var friends_scroll: ScrollContainer = %FriendsScroll
+var button_hover_style: StyleBoxFlat
+
+func _ready() -> void:
+	button_hover_style = StyleBoxFlat.new()
+	button_hover_style.bg_color = Color(0.16, 0.24, 0.25)
+	button_hover_style.border_color = Color(0.35, 0.85, 0.78)
+	button_hover_style.set_border_width_all(2)
+	button_hover_style.set_corner_radius_all(4)
+
+	for button: Button in main_menu.find_children("*", "Button", true, false):
+		_style_button_hover(button)
+
+
+func _style_button_hover(button: Button) -> void:
+	button.add_theme_stylebox_override("hover", button_hover_style)
+	button.add_theme_stylebox_override("focus", button_hover_style)
+	button.add_theme_color_override("font_hover_color", Color(0.82, 1.0, 0.96))
 
 func debug(...args: Array) -> void:
 	Debug.debug.emit(args)
@@ -50,14 +68,19 @@ func _on_show_friends_button_pressed() -> void:
 	for child: Node in join_friends_container.get_children():
 		child.queue_free()
 
+	var has_joinable_friends := false
+
 	for friend: Dictionary in friends:
 		if friend.lobby_id == 0:
-			return
+			continue
 		# 1. Create the button instance
 		var my_button: Button = Button.new()
 
 		# 2. Set properties (Text, Size, Position)
 		my_button.text = "Join %s" % friend.name
+		my_button.custom_minimum_size = Vector2(280, 40)
+		my_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_button_hover(my_button)
 		#my_button.position = Vector2(100, 100)
 		#my_button.custom_minimum_size = Vector2(200, 50)
 
@@ -66,6 +89,9 @@ func _on_show_friends_button_pressed() -> void:
 
 		# 4. Add it to the current node
 		join_friends_container.add_child(my_button)
+		has_joinable_friends = true
+
+	friends_scroll.visible = has_joinable_friends
 
 
 func _on_join_friend_button_pressed(friend: Dictionary) -> void:

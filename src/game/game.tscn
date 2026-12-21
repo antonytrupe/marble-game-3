@@ -32,10 +32,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -88.25
-offset_top = -108.5
-offset_right = 95.0
-offset_bottom = 110.0
+offset_left = -190.0
+offset_top = -230.0
+offset_right = 190.0
+offset_bottom = 230.0
 grow_horizontal = 2
 grow_vertical = 2
 size_flags_horizontal = 6
@@ -74,22 +74,55 @@ mouse_filter = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MainMenu/Control/MarginContainer/CenterContainer" unique_id=1771117338]
 layout_mode = 2
+theme_override_constants/separation = 10
 
-[node name="DeleteDataButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1033479839]
+[node name="Title" type="Label" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+custom_minimum_size = Vector2(280, 34)
 layout_mode = 2
-text = "Reset Server"
+theme_override_font_sizes/font_size = 24
+text = "MARBLE GAME 3"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+custom_minimum_size = Vector2(280, 20)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "HOST OR JOIN A WORLD"
+horizontal_alignment = 1
+
+[node name="Separator" type="HSeparator" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+layout_mode = 2
 
 [node name="NewGameButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1595962444]
+custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Start Server"
 
 [node name="ShowFriendsButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=2123750204]
+custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Show Friends"
 
-[node name="JoinFriendsContainer" type="VBoxContainer" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=905605755]
+[node name="FriendsScroll" type="ScrollContainer" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(280, 96)
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 2
+
+[node name="JoinFriendsContainer" type="VBoxContainer" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/FriendsScroll" unique_id=905605755]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DeleteDataButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1033479839]
+custom_minimum_size = Vector2(280, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Reset Server"
 
 [node name="LoadGameButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=2076403702]
 visible = false
@@ -97,7 +130,9 @@ layout_mode = 2
 text = "Load Game"
 
 [node name="QuitButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1067472018]
+custom_minimum_size = Vector2(280, 40)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Quit"
 
 [node name="Window" parent="." unique_id=643911105 instance=ExtResource("5_jhw8o")]
