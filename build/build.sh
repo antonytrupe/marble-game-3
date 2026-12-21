@@ -68,8 +68,8 @@ build_steam() {
 }
 
 # --- MAIN EXECUTION ---
-echo "running tests"
-(cd .. && ./addons/gdUnit4/runtest.sh --godot_binary "$GODOT_BIN" -a res://src)
+echo "Running tests"
+(cd .. && "$GODOT_BIN" --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode)
 TEST_EXIT_CODE=$?
 if [ $TEST_EXIT_CODE -ne 0 ] && [ $TEST_EXIT_CODE -ne 101 ]; then
     echo "❌ Tests FAILED with exit code $TEST_EXIT_CODE!"

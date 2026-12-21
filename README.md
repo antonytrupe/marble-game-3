@@ -72,11 +72,15 @@ Set `GODOT_BIN` to the Godot .NET console executable, then run the GdUnit4 runne
 
 The `--ignoreHeadlessMode` option bypasses GdUnit4's headless-mode guard; tests that require UI input may not work correctly in headless mode. To run tests for a specific directory, replace `res://src` with its path, for example `res://src/axe`.
 
-The bundled `runtest.cmd` and `runtest.sh` helpers may not work as expected in the current setup: they invoke `dotnet build --debug` and pass an invalid remote-debug port. Running the GdUnit4 runner directly avoids those wrapper issues.
+Use the direct command above for routine test runs. The bundled `runtest.cmd` and `runtest.sh` helpers add a separate `dotnet build --debug` and start Godot with its debugger; `build/build.sh` uses the direct headless runner to avoid that extra work.
+
+### Running Tests with Coverage
+
+Coverage is opt-in so normal test runs stay fast. In the Godot editor, set up the matching coverage runner from **Project > Tools > GdUnit4 Coverage > Setup Coverage Runner**, then use **Project > Tools > GdUnit4 Coverage > Run Tests with Coverage**. The coverage run records GDScript line, function, and branch coverage and exports an LCOV report.
 
 #### Latest verification
 
-The .NET build succeeded with one nullable-annotation warning from the bundled GdUnit4 API. The GdUnit4 report discovered 100 cases: 97 passed, 3 skipped, and 0 failed or errored. The Apple suite passed all 5 tests, including the collision/sleeping scenario. GdUnit4 returned warning exit code `101` because it reported orphan nodes (276 in the full run); Godot also logged resource leaks at shutdown. The full run used headless mode, so UI-input-dependent tests may not be fully validated.
+The latest direct headless GdUnit4 run discovered 239 cases across 48 suites: all 236 executed cases passed, 3 were skipped, and there were no failures or errors. GdUnit4 reported 2 orphan nodes and Godot reported resource leaks at shutdown (exit code `101`); UI-input-dependent tests may not be fully validated in headless mode.
 
 ## Building and Deploying
 
