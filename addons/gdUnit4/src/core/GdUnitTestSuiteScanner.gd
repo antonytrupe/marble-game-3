@@ -273,23 +273,18 @@ func _handle_test_suite_arguments(test_suite: GdUnitTestSuite, script: GDScript,
 
 # converts given file name by configured naming convention
 static func _to_naming_convention(file_name: String) -> String:
-	var nc :int = GdUnitSettings.get_setting(GdUnitSettings.TEST_SUITE_NAMING_CONVENTION, 0)
-	match nc:
-		GdUnitSettings.NAMING_CONVENTIONS.AUTO_DETECT:
-			if GdObjects.is_snake_case(file_name):
-				return GdObjects.to_snake_case(file_name + "Test")
-			return GdObjects.to_pascal_case(file_name + "Test")
-		GdUnitSettings.NAMING_CONVENTIONS.SNAKE_CASE:
-			return GdObjects.to_snake_case(file_name + "Test")
-		GdUnitSettings.NAMING_CONVENTIONS.PASCAL_CASE:
-			return GdObjects.to_pascal_case(file_name + "Test")
-	push_error("Unexpected case")
-	return "-<Unexpected>-"
+	return GdUnitSettings.to_test_suite_naming_convention(file_name)
 
 
 static func resolve_test_suite_path(source_script_path: String, test_root_folder: String = "test") -> String:
 	var file_name := source_script_path.get_basename().get_file()
 	var suite_name := _to_naming_convention(file_name)
+	var file_name_suffix: String = GdUnitSettings.get_setting(GdUnitSettings.TEST_SUITE_FILE_NAME_SUFFIX, "")
+	if not file_name_suffix.is_empty():
+		if suite_name.ends_with("_test"):
+			suite_name = suite_name.trim_suffix("_test") + file_name_suffix
+		elif suite_name.ends_with("Test"):
+			suite_name = suite_name.trim_suffix("Test") + file_name_suffix
 	if test_root_folder.is_empty() or test_root_folder == "/":
 		return source_script_path.replace(file_name, suite_name)
 

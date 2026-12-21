@@ -111,7 +111,7 @@ static func from(
 
 
 func _build_suite_name() -> void:
-	suite_name = source_file.get_file().get_basename()
+	suite_name = GdUnitSettings.test_suite_name(source_file.get_file().get_basename())
 	assert(suite_name != null and not suite_name.is_empty(), "Precondition: The parameter 'suite_name' can't be resolved")
 
 
@@ -124,6 +124,10 @@ func _build_display_name(_test_parameters: String) -> void:
 
 func _build_fully_qualified_name(_resource_path: String) -> void:
 	var name_space := _resource_path.trim_prefix("res://").trim_suffix(".gd").trim_suffix(".cs").replace("/", ".")
+	var file_name := _resource_path.get_file().get_basename()
+	var normalized_suite_name := GdUnitSettings.test_suite_name(file_name)
+	if normalized_suite_name != file_name:
+		name_space = name_space.trim_suffix(file_name) + normalized_suite_name
 
 	if attribute_index == -1:
 		fully_qualified_name = "%s.%s" % [name_space, test_name]
