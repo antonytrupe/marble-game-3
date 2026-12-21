@@ -173,7 +173,7 @@ func chat(message: String) -> void:
 		character.chat_bubble.rpc(message)
 
 
-func command(cmd: String, _player: Player, character: MarbleCharacter) -> void:
+func command(cmd: String, player: Player, character: MarbleCharacter) -> void:
 	print(cmd)
 	if ! multiplayer.is_server():
 		print("not server")
@@ -186,12 +186,9 @@ func command(cmd: String, _player: Player, character: MarbleCharacter) -> void:
 			debug("%.f %.f %.f" % [character.position.x, character.position.y, character.position.z])
 			print("%.f %.f %.f" % [character.position.x, character.position.y, character.position.z])
 		"s", "switch":
-			print("switch")
 			var target: Object = character.get_target()
-			if target:
-				print(target.name)
-				print(target)
-			#Signals.CurrentPlayer.emit(target)
+			if target is MarbleCharacter:
+				_switch_character(player, target)
 			else:
 				print("no target")
 		"teleport", "tele":
@@ -199,6 +196,32 @@ func command(cmd: String, _player: Player, character: MarbleCharacter) -> void:
 				character.position = Vector3(float(parts[1]), float(parts[2]), float(parts[3]))
 		"spawn", "/spawn":
 			_spawn(character, parts)
+
+
+func _switch_character(player: Player, target: MarbleCharacter) -> bool:
+	if not is_instance_valid(target) or target.player_id != "" and target.player_id != player.name:
+		return false
+	if target.name == player.current_character_id:
+		return false
+
+	if not player.characters.has(target.name):
+		player.characters.append(target.name)
+	target.player_id = player.name
+	if target.player_name.is_empty():
+		var current_character: MarbleCharacter = world.characters.get_node_or_null(
+				player.current_character_id) as MarbleCharacter
+		if current_character:
+			target.player_name = current_character.player_name
+	target._update_label()
+	player.current_character_id = target.name
+	Persistance.persist.emit(target)
+	Persistance.persist.emit(player)
+
+	if player.peer_id == 1:
+		client.set_current_character(target.name)
+	else:
+		client.set_current_character.rpc_id(player.peer_id, target.name)
+	return true
 
 
 func _spawn(character: MarbleCharacter, parts: Array) -> void:
@@ -562,10 +585,10 @@ func _on_peer_connected(peer_id: int=1) -> void:
 		#Debug.info.emit("found player")
 		p = players.get_node(player_id)
 	else:
-		#Debug.info.emit("did not find player")
 		p = _create_player(peer_id, player_id)
 	#players.add_child( p)
 
+	p.peer_id = peer_id
 	connected_players[peer_id] = p
 	if peer_id == 1:
 		client.set_current_character(p.current_character_id)

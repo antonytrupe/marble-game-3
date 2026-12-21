@@ -131,7 +131,7 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 	# Create a player with ENet naming
 	var player: Player = Player.new()
 	player.name = "ENet_1"
-	player.peer_id = 1
+	player.peer_id = 99
 	player.current_character_id = "test_char"
 	_server.players.add_child(player)
 
@@ -140,6 +140,7 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 	# Verify the player was found and connected
 	assert_bool(_server.connected_players.has(1)).is_true()
 	assert_object(_server.connected_players[1]).is_same(player)
+	assert_int(player.peer_id).is_equal(1)
 
 
 func test_on_peer_connected_enet_sets_friend_name() -> void:
@@ -202,3 +203,59 @@ func test_chat_routes_to_enet_player() -> void:
 
 	# Should not crash trying to access Steam API
 	_server.chat("hello")
+
+
+func test_switch_command_claims_unowned_target_and_updates_current_character() -> void:
+	_server.use_steam = false
+	var current_character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
+	current_character.name = "current_character"
+	_world.characters.add_child(current_character)
+	var target_character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
+	target_character.name = "target_character"
+	_world.characters.add_child(target_character)
+
+	var player: Player = Player.new()
+	player.name = "ENet_1"
+	player.peer_id = 1
+	player.characters.append(current_character.name)
+	player.current_character_id = current_character.name
+	_server.players.add_child(player)
+
+	do_return(target_character).on(current_character).get_target()
+	_server.command("/switch", player, current_character)
+
+	assert_str(player.current_character_id).is_equal(target_character.name)
+	assert_bool(player.characters.has(target_character.name)).is_true()
+	assert_str(target_character.player_id).is_equal(player.name)
+	assert_object(_game.get_node("Client").current_character).is_same(target_character)
+
+	do_return(current_character).on(target_character).get_target()
+	_server.command("/switch", player, target_character)
+
+	assert_str(player.current_character_id).is_equal(current_character.name)
+	assert_object(_game.get_node("Client").current_character).is_same(current_character)
+
+
+func test_switch_command_cannot_take_over_another_players_character() -> void:
+	_server.use_steam = false
+	var current_character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
+	current_character.name = "current_character"
+	_world.characters.add_child(current_character)
+	var target_character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
+	target_character.name = "other_players_character"
+	target_character.player_id = "ENet_2"
+	_world.characters.add_child(target_character)
+
+	var player: Player = Player.new()
+	player.name = "ENet_1"
+	player.peer_id = 1
+	player.characters.append(current_character.name)
+	player.current_character_id = current_character.name
+	_server.players.add_child(player)
+
+	do_return(target_character).on(current_character).get_target()
+	_server.command("/switch", player, current_character)
+
+	assert_str(player.current_character_id).is_equal(current_character.name)
+	assert_bool(player.characters.has(target_character.name)).is_false()
+	assert_str(target_character.player_id).is_equal("ENet_2")

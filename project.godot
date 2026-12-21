@@ -45,11 +45,12 @@ enabled=PackedStringArray("res://addons/godot-sqlite/plugin.cfg", "res://addons/
 [gdunit4]
 
 settings/test/test_lookup_folder="src"
-settings/test/test_suite_naming_convention=1
-settings/test/test_suite_file_name_suffix=".test"
 ui/toolbar/run_overall=true
 settings/test/flaky_max_retries=0
 settings/test/rerun_until_failure_retries=1
+settings/test/test_suite_naming_convention=1
+ui/inspector/tree_sort_mode=3
+settings/test/test_suite_file_name_suffix=".test"
 
 [global_group]
 
