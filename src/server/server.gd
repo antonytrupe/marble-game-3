@@ -596,7 +596,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 func _spawn_trinkets(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var t: Trinket = Trinket.scene.instantiate()
+		var t: Trinket = Trinket.get_scene().instantiate()
 		t.name = t.name + "%010d" % randi()
 		t.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)
@@ -622,15 +622,13 @@ func _spawn_characters(count: int, center: Vector3) -> void:
 
 func _create_character() -> MarbleCharacter:
 	#debug("_create_character")
-	var c: MarbleCharacter = MarbleCharacter.scene.instantiate()
+	var c: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	c.name = str(randi())
 	var rand_x: float = randf_range(-100, 100)
 	var rand_z: float = randf_range(-100, 100)
 	c.position = Vector3(rand_x, world.get_ground_y(rand_x, rand_z), rand_z)
-	var faction_types: Array = FactionStatic.COLORS.keys().filter(
-			func(t: FactionStatic.Type) -> bool: return t != FactionStatic.Type.NONE
-	)
-	var random_faction: FactionStatic.Type = faction_types.pick_random()
+	var faction_types: Array[String] = FactionStatic.NAMES.slice(1)
+	var random_faction: String = faction_types.pick_random()
 	c.rotation.y = randf_range(0, TAU)
 	world.characters.add_child(c)
 	# c.faction.faction = random_faction

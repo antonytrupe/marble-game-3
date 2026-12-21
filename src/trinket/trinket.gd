@@ -1,7 +1,12 @@
 class_name Trinket
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/trinket/trinket.tscn")
+static var scene: Resource = load("res://src/trinket/trinket.tscn")
+
+static func get_scene() -> Resource:
+	if scene == null:
+		scene = load("res://src/trinket/trinket.tscn")
+	return scene
 
 @export_range(1, 100, 1, "or_greater") var value: float = 1
 

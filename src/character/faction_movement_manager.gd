@@ -8,6 +8,7 @@ const CELL_SIZE: float = FactionRelation.ATTRACT_RANGE
 ## every character is in range of every other character, so exact pair work is
 ## still quadratic; cached forces are applied smoothly on intervening frames.
 const STEERING_INTERVAL: float = 0.1
+const MAX_PAIRS_PER_CELL: int = 100
 const NEIGHBOR_OFFSETS: Array[Vector2i] = [
 	Vector2i(0, 1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
 ]
@@ -34,6 +35,9 @@ func _physics_process(delta: float) -> void:
 func _rebuild_forces() -> void:
 	var cells: Dictionary = {}
 	_forces.clear()
+
+	if not world or not world.characters:
+		return
 
 	for node: Node in world.characters.get_children():
 		if not node is MarbleCharacter:

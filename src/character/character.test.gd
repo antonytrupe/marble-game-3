@@ -28,8 +28,8 @@ func test_vector_to_string() -> void:
 func test_initial_state() -> void:
 	assert_that(instance.standard_action).is_true()
 	assert_that(instance.mode).is_equal(MarbleCharacter.MODE.WALK)
-	assert_float(instance.max_health).is_equal(10.0)
-	assert_float(instance.health).is_equal(10.0)
+	assert_float(instance.max_health).is_equal(100.0)
+	assert_float(instance.health).is_equal(100.0)
 	assert_that(instance.is_alive()).is_true()
 	assert_that(instance.actions).is_empty()
 	assert_bool(instance.raycast.enabled).is_false()
@@ -217,72 +217,73 @@ func test_get_object_verbs_returns_empty() -> void:
 
 
 func test_default_faction_is_none() -> void:
-	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.Type.NONE)
+	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.UNALIGNED)
 
 
 func test_setting_faction_assigns_faction() -> void:
-	instance.faction = Faction.new(FactionStatic.Type.RED)
-	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.Type.RED)
+	instance.faction = Faction.new("Crimson Covenant")
+	assert_that(instance.faction.get_main_faction()).is_equal("Crimson Covenant")
 
 
 func test_get_faction_name() -> void:
-	instance.faction = Faction.new(FactionStatic.Type.BLUE)
+	instance.faction = Faction.new("Azure Alliance")
 	assert_str(instance.get_faction_name()).is_equal("Azure Alliance")
 
 
 func test_faction_persisted_in_data() -> void:
-	instance.faction = Faction.new(FactionStatic.Type.GREEN)
+	instance.faction = Faction.new("Emerald Dominion")
 	var data: Dictionary = instance.get_data()
+	assert_that(data.has("faction_from")).is_true()
 	assert_that(data.has("faction_relations")).is_true()
 
 
 func test_default_relations_for_none_faction() -> void:
-	assert_float(instance.faction.get_relation(FactionStatic.Type.RED)).is_equal(0.0)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.BLUE)).is_equal(0.0)
+	assert_float(instance.faction.get_relation("Crimson Covenant")).is_equal(0.0)
+	assert_float(instance.faction.get_relation("Azure Alliance")).is_equal(0.0)
 
 
 func test_default_relations_for_assigned_faction() -> void:
-	var faction :FactionStatic.Type= FactionStatic.Type.RED
+	var faction: String = "Crimson Covenant"
 	instance.faction._init_default_relations(faction)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.RED)).is_greater(0.8)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.BLUE)).is_greater_equal(-1.0)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.BLUE)).is_less_equal(0.8)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.NONE)).is_equal(0.0)
+	assert_float(instance.faction.get_relation("Crimson Covenant")).is_greater(0.8)
+	assert_float(instance.faction.get_relation("Azure Alliance")).is_greater_equal(-1.0)
+	assert_float(instance.faction.get_relation("Azure Alliance")).is_less_equal(0.8)
+	assert_float(instance.faction.get_relation(FactionStatic.UNALIGNED)).is_equal(0.0)
 
 
-func test_get_main_faction_returns_highest_relation() -> void:
-	var faction :FactionStatic.Type= FactionStatic.Type.RED
+func test_get_main_faction_is_independent_from_relations() -> void:
+	var faction: String = "Crimson Covenant"
 	instance.faction._init_default_relations(faction)
-	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.Type.RED)
-	# Override BLUE to be higher than RED
-	instance.faction.set_relation(FactionStatic.Type.BLUE, 1.0)
-	instance.faction.set_relation(FactionStatic.Type.RED, 0.5)
-	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.Type.BLUE)
+	assert_that(instance.faction.get_main_faction()).is_equal("Crimson Covenant")
+	# A preference for BLUE must not change the character's origin.
+	instance.faction.set_relation("Azure Alliance", 1.0)
+	instance.faction.set_relation("Crimson Covenant", 0.5)
+	assert_that(instance.faction.get_main_faction()).is_equal("Azure Alliance")
 
 
 func test_get_main_faction_returns_none_when_no_relations() -> void:
-	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.Type.NONE)
+	assert_that(instance.faction.get_main_faction()).is_equal(FactionStatic.UNALIGNED)
 
 
 func test_set_relation_clamps_value() -> void:
-	instance.faction.set_relation(FactionStatic.Type.BLUE, 2.0)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.BLUE)).is_equal(1.0)
-	instance.faction.set_relation(FactionStatic.Type.BLUE, -5.0)
-	assert_float(instance.faction.get_relation(FactionStatic.Type.BLUE)).is_equal(-1.0)
+	instance.faction.set_relation("Azure Alliance", 2.0)
+	assert_float(instance.faction.get_relation("Azure Alliance")).is_equal(1.0)
+	instance.faction.set_relation("Azure Alliance", -5.0)
+	assert_float(instance.faction.get_relation("Azure Alliance")).is_equal(-1.0)
 
 
 func test_custom_relation_affects_movement(_do_skip :bool= true) -> void:
 	instance.player_id = ""
 	#var faction:FactionStatic.Type = FactionStatic.Type.RED
-	instance.faction._init_default_relations(FactionStatic.Type.RED)
+	instance.faction._init_default_relations("Crimson Covenant")
 	# Make RED friendly toward BLUE
-	instance.faction.set_relation(FactionStatic.Type.BLUE, 0.8)
+	instance.faction.set_relation("Azure Alliance", 0.8)
 	instance.global_position = Vector3.ZERO
 
 	var other: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	other.player_id = ""
 	add_child(other)
-	other.faction = auto_free(Faction.new(FactionStatic.Type.RED))
+	other.faction = auto_free(Faction.new("Crimson Covenant"))
 	other.global_position = Vector3(10, 0, 0)
 
 	instance._apply_faction_movement(1.0)
@@ -302,14 +303,14 @@ func test_npc_is_not_player_controlled() -> void:
 
 func test_faction_movement_attracts_same_faction(_do_skip :bool= true) -> void:
 	instance.player_id = ""
-	var faction:FactionStatic.Type = FactionStatic.Type.RED
+	var faction: String = "Crimson Covenant"
 	instance.faction._init_default_relations(faction)
 	instance.global_position = Vector3.ZERO
 
 	var ally: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	ally.player_id = ""
 	add_child(ally)
-	ally.faction = auto_free(Faction.new(FactionStatic.Type.RED))
+	ally.faction = auto_free(Faction.new("Crimson Covenant"))
 	ally.global_position = Vector3(10, 0, 0)
 
 	instance._apply_faction_movement(1.0)
@@ -319,14 +320,14 @@ func test_faction_movement_attracts_same_faction(_do_skip :bool= true) -> void:
 
 func test_faction_movement_repels_other_faction(_do_skip :bool= true) -> void:
 	instance.player_id = ""
-	var faction :FactionStatic.Type= FactionStatic.Type.RED
+	var faction: String = "Crimson Covenant"
 	instance.faction._init_default_relations(faction)
 	instance.global_position = Vector3.ZERO
 
 	var enemy: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	enemy.player_id = ""
 	add_child(enemy)
-	enemy.faction = auto_free(Faction.new(FactionStatic.Type.BLUE))
+	enemy.faction = auto_free(Faction.new("Azure Alliance"))
 	enemy.global_position = Vector3(10, 0, 0)
 
 	instance._apply_faction_movement(1.0)
@@ -336,14 +337,14 @@ func test_faction_movement_repels_other_faction(_do_skip :bool= true) -> void:
 
 func test_separation_repels_same_faction_when_too_close() -> void:
 	instance.player_id = ""
-	var faction :FactionStatic.Type= FactionStatic.Type.RED
+	var faction: String = "Crimson Covenant"
 	instance.faction._init_default_relations(faction)
 	instance.global_position = Vector3.ZERO
 
 	var ally: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	ally.player_id = ""
 	add_child(ally)
-	ally.faction = auto_free(Faction.new(FactionStatic.Type.RED))
+	ally.faction = auto_free(Faction.new("Crimson Covenant"))
 	ally.global_position = Vector3(1, 0, 0)  # within SEPARATION_DISTANCE
 
 	instance._apply_faction_movement(1.0)
@@ -353,13 +354,13 @@ func test_separation_repels_same_faction_when_too_close() -> void:
 
 func test_faction_manager_applies_a_pair_force_to_both_npcs() -> void:
 	instance.player_id = ""
-	instance.faction._init_default_relations(FactionStatic.Type.RED)
+	instance.faction._init_default_relations("Crimson Covenant")
 	instance.global_position = Vector3.ZERO
 
 	var ally: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	ally.player_id = ""
 	add_child(ally)
-	ally.faction._init_default_relations(FactionStatic.Type.RED)
+	ally.faction._init_default_relations("Crimson Covenant")
 	ally.global_position = Vector3(10, 0, 0)
 
 	var manager: FactionMovementManager = auto_free(FactionMovementManager.new())
@@ -374,18 +375,18 @@ func test_faction_manager_caps_dense_cell_pair_evaluation() -> void:
 	var manager: FactionMovementManager = auto_free(FactionMovementManager.new())
 	var world_node: World = auto_free(World.new())
 	var characters_root: Node3D = auto_free(Node3D.new())
+	add_child(characters_root)
 	world_node.characters = characters_root
-	world_node.add_child(characters_root)
 	manager.world = world_node
 
-	var faction: FactionStatic.Type = FactionStatic.Type.RED
+	var faction: String = "Crimson Covenant"
 	for i: int in range(80):
 		var c: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 		c.player_id = ""
+		characters_root.add_child(c)
 		c.faction._init_default_relations(faction)
 		c.global_position = Vector3(i * 0.5, 0.0, 0.0)
-		characters_root.add_child(c)
 
 	manager._rebuild_forces()
 	assert_int(FactionMovementManager.MAX_PAIRS_PER_CELL).is_greater(0)
-	assert_int(manager._forces.size()).is_less_or_equal(80)
+	assert_int(manager._forces.size()).is_less_equal(80)

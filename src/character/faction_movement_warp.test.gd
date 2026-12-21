@@ -20,8 +20,8 @@ func test_warp_speed_affects_velocity() -> void:
 	other.player_id = ""
 	do_return(true).on(other).is_multiplayer_authority()
 
-	instance.faction._init_default_relations(FactionStatic.Type.RED)
-	other.faction._init_default_relations(FactionStatic.Type.RED)
+	instance.faction._init_default_relations("Crimson Covenant")
+	other.faction._init_default_relations("Crimson Covenant")
 	other.global_position = Vector3(10, 0, 0)
 
 	# Test with warp_speed = 1

@@ -139,7 +139,7 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 	_server.players = auto_free(Node.new())
 
 	# Create a character from scene so @onready child nodes exist
-	var character: MarbleCharacter = auto_free(MarbleCharacter.scene.instantiate())
+	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
 	character.name = "test_char"
 	_world.characters.add_child(character)
 
@@ -167,7 +167,7 @@ func test_on_peer_connected_enet_sets_friend_name() -> void:
 	_server.use_steam = false
 	_server.players = auto_free(Node.new())
 
-	var character: MarbleCharacter = auto_free(MarbleCharacter.scene.instantiate())
+	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
 	character.name = "test_char"
 	_server.world.characters.add_child(character)
 
@@ -188,7 +188,7 @@ func test_on_peer_connected_enet_sets_friend_name() -> void:
 
 
 func test_on_peer_connected_steam_player_id_format() -> void:
-	var character: MarbleCharacter = auto_free(MarbleCharacter.scene.instantiate())
+	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
 	character.name = "test_char"
 	_world.characters.add_child(character)
 
@@ -230,7 +230,7 @@ func test_chat_routes_to_enet_player() -> void:
 	# When use_steam is false, chat should look up player from connected_players
 	_server.use_steam = false
 
-	var character: MarbleCharacter = auto_free(MarbleCharacter.scene.instantiate())
+	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
 	character.name = "test_char"
 	_world.characters.add_child(character)
 

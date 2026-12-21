@@ -3,7 +3,7 @@ extends RayCast3D
 
 var last_target: MeshInstance3D = null
 
-@onready var client: Client = $/root/Game/Client
+@onready var client: Client = get_node_or_null("/root/Game/Client") as Client
 @onready var character: CharacterBody3D = $"../.."
 
 

@@ -2,7 +2,14 @@ class_name MarbleCharacter
 extends CharacterBody3D
 
 #region static, enums, and consts
-static var scene: Resource = preload("res://src/character/character.tscn")
+## Loaded lazily to avoid the character script importing its own scene while
+## the scene is being parsed by gdUnit4.
+static var scene: Resource
+
+static func get_scene() -> Resource:
+	if scene == null:
+		scene = load("res://src/character/character.tscn")
+	return scene
 
 enum INTERACT {RIGHT, LEFT}
 
@@ -54,10 +61,10 @@ signal died
 @export var turn: int = 0:
 	set = _set_turn
 ## The largest amount of damage this character can sustain.
-@export_range(1.0, 10000.0, 1.0) var max_health: float = 10.0:
+@export_range(1.0, 10000.0, 1.0) var max_health: float = 100.0:
 	set = _set_max_health
 ## Current damage capacity. It is always kept between zero and max_health.
-@export_range(0.0, 10000.0, 1.0) var health: float = 10.0:
+@export_range(0.0, 10000.0, 1.0) var health: float = 100.0:
 	set = _set_health
 #endregion
 
@@ -92,8 +99,8 @@ var actions: Array[Action]
 @onready var camera_pivot: Node3D = %CameraPivot
 @onready var camera: Camera3D = %Camera3D
 @onready var chat_bubbles: Node3D = %ChatBubbles
-@onready var client: Client = $/root/Game/Client
-@onready var world: World = $/root/Game/World
+@onready var client: Client = get_node_or_null("/root/Game/Client") as Client
+@onready var world: World = get_node_or_null("/root/Game/World") as World
 @onready var warp_detector: WarpDetector = %WarpDetector
 @onready var age: MarbleAge = %Age
 @onready var faction: Faction = %Faction
@@ -581,6 +588,7 @@ func get_data() -> Dictionary:
 		"age": age.age,
 		"turn": turn,
 		"transform": var_to_str(character.transform),
+		"faction_from": var_to_str(faction._from_factions),
 		"faction_relations": var_to_str(faction._relations),
 		"left_inventory": left_inventory.name if left_inventory else StringName(""),
 		"right_inventory": right_inventory.name if right_inventory else StringName(""),
@@ -608,8 +616,10 @@ func load_post_ready(data: Dictionary) -> void:
 
 	if "faction_relations" in data:
 		faction._relations = str_to_var(data.faction_relations)
-		_apply_color()
-		_update_label()
+	if "faction_from" in data:
+		faction.set_from_factions(str_to_var(data.faction_from))
+	_apply_color()
+	_update_label()
 
 	if "left_inventory" in data and data.left_inventory:
 		var f: Callable = func(child: Node) -> void:
@@ -656,14 +666,9 @@ func _apply_color() -> void:
 	if not (body_mesh.material_override is ShaderMaterial):
 		return
 
-	var faction_keys: Array[FactionStatic.Type] = [
-		FactionStatic.Type.NONE,
-		FactionStatic.Type.RED,
-		FactionStatic.Type.BLUE,
-		FactionStatic.Type.GREEN,
-		FactionStatic.Type.YELLOW,
-		FactionStatic.Type.PURPLE,
-	]
+	# Keep the faction names and shader suffixes in the same order as the
+	# relation/color tables. Relations are keyed by the faction's string name.
+	var faction_keys: Array[String] = FactionStatic.NAMES
 
 	var suffix_names: Array[String] = ["none", "red", "blue", "green", "yellow", "purple"]
 
@@ -672,7 +677,7 @@ func _apply_color() -> void:
 	var total: float = 0.0
 
 	for i: int in faction_keys.size():
-		var f: FactionStatic.Type = faction_keys[i]
+		var f: String = faction_keys[i]
 		var val: float = faction.get_relation(f)
 		var positive_val: float = maxf(val, 0.0)
 
@@ -706,7 +711,7 @@ func _apply_color() -> void:
 
 
 func get_faction_name() -> String:
-	return FactionStatic.get_faction_name(faction.get_main_faction())
+	return FactionStatic.get_faction_name(faction.get_primary_faction())
 
 
 func _update_label() -> void:

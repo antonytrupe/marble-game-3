@@ -14,11 +14,11 @@ const REPEL_RANGE_SQ: float = FactionRelation.REPEL_RANGE * FactionRelation.REPE
 static func can_move(character: MarbleCharacter) -> bool:
 	return character.is_multiplayer_authority() \
 			and not character.is_player_controlled() \
-			and character.faction.get_main_faction() != FactionStatic.Type.NONE
+			and character.faction.get_main_faction() != FactionStatic.UNALIGNED
 
 
 static func can_influence(character: MarbleCharacter) -> bool:
-	return character.faction.get_main_faction() != FactionStatic.Type.NONE
+	return character.faction.get_main_faction() != FactionStatic.UNALIGNED
 
 
 ## Returns the force that `other` applies to `character`. The caller can apply
