@@ -64,17 +64,19 @@ The project uses [GdUnit4](https://github.com/Mike-Exner/gdUnit4) for testing.
 
 ### Running Tests via CLI
 
-Use the provided script to run tests:
+Set `GODOT_BIN` to the Godot .NET console executable, then run the GdUnit4 runner from the project root. For example, in PowerShell:
 
-```bash
-./addons/gdUnit4/runtest.sh --godot_binary "path/to/godot"
+```powershell
+& $env:GODOT_BIN --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c
 ```
 
-To run tests for a specific directory:
+To run tests for a specific directory, replace `res://src` with its path, for example `res://src/axe`.
 
-```bash
-./addons/gdUnit4/runtest.sh --godot_binary "path/to/godot" -a res://src/axe
-```
+The bundled `runtest.cmd` and `runtest.sh` helpers may not work as expected in the current setup: they invoke `dotnet build --debug` and pass an invalid remote-debug port. Running the GdUnit4 runner directly avoids those wrapper issues.
+
+#### Latest verification
+
+The .NET build succeeded with one nullable-annotation warning from the bundled GdUnit4 API. The test run discovered 100 cases: 97 executed, 3 skipped, and 3 failed. All three failures are assertions in `src/apple/apple_3d.test.gd::test_collision_and_sleeping_state`, which expects the apple to sleep, freeze, and report floor contact after 180 frames. The remaining executed tests passed.
 
 ## Building and Deploying
 
