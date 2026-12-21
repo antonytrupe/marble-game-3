@@ -45,9 +45,10 @@ func _get_tables() -> void:
 
 
 func _init_db() -> void:
-	_db = SQLite.new()
-	_db.path = "user://server.db"
-	_db.open_db()
+	if _db == null:
+		_db = SQLite.new()
+		_db.path = "user://server.db"
+		_db.open_db()
 
 	_get_tables()
 

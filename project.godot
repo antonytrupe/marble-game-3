@@ -40,7 +40,7 @@ project/assembly_name="Marble Game 3"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot-sqlite/plugin.cfg", "res://addons/gdUnit4/plugin.cfg")
+enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/gdunit4_coverage/plugin.cfg", "res://addons/godot-sqlite/plugin.cfg")
 
 [gdunit4]
 
@@ -51,6 +51,9 @@ settings/test/rerun_until_failure_retries=1
 settings/test/test_suite_naming_convention=1
 ui/inspector/tree_sort_mode=3
 settings/test/test_suite_file_name_suffix=".test"
+hooks/session_hooks=Dictionary[String, bool]({
+"res://addons/gdunit4_coverage/GdUnit4CoverageTestSessionHook.gd": true
+})
 
 [global_group]
 

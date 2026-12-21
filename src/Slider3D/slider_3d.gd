@@ -1,7 +1,7 @@
 class_name Slider3D
 extends Node3D
 
-signal drag_ended(value_changed: bool)
+signal drag_ended()
 signal drag_started()
 #signal changed() #emitted with min/max/custom_values changes
 signal value_changed(value: float)
