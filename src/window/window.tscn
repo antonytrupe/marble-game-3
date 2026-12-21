@@ -3,6 +3,18 @@
 [ext_resource type="Script" uid="uid://bmus6y86cmcye" path="res://src/window/window.gd" id="1_3n81k"]
 [ext_resource type="Texture2D" uid="uid://d2ytvny64xpfk" path="res://src/window/9patchpanel.png" id="1_lhejw"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window_background"]
+bg_color = Color(0.28, 0.3, 0.32, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.65, 0.68, 0.9)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
 [node name="MarbleWindow" type="Control" unique_id=172443875]
 custom_minimum_size = Vector2(96, 96)
 clip_contents = true
@@ -32,6 +44,21 @@ patch_margin_right = 32
 patch_margin_bottom = 32
 axis_stretch_horizontal = 1
 axis_stretch_vertical = 1
+
+[node name="WindowBackground" type="Panel" parent="." unique_id=1760772700]
+z_index = -1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = -15.0
+offset_bottom = -15.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_window_background")
 
 [node name="MarginContainer" type="MarginContainer" parent="." unique_id=1782347286]
 clip_contents = true
