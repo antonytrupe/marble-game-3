@@ -45,16 +45,18 @@ func test_calculate_warp_uses_closest_monument_and_resets_without_one() -> void:
 func test_process_scales_mesh_and_capsule_shape_from_age() -> void:
 	var monster: Monster = auto_free(MONSTER_SCENE.instantiate())
 	var age: MarbleAge = monster.get_node("MarbleAge")
+	var collision: CollisionShape3D = monster.get_node("CollisionShape3D") as CollisionShape3D
+	collision.shape = collision.shape.duplicate()
 	monster.set("age", age)
 	age.age = monster.maturity / 2.0
 
 	monster._process(0.0)
 
 	assert_that(monster.get_node("MeshInstance3D").scale).is_equal(Vector3.ONE * 0.5)
-	var shape: CapsuleShape3D = monster.get_node("CollisionShape3D").shape
+	var shape: CapsuleShape3D = collision.shape as CapsuleShape3D
 	assert_float(shape.radius).is_equal_approx(0.125, 0.0001)
 	assert_float(shape.height).is_equal_approx(0.5, 0.0001)
-	assert_float(monster.get_node("CollisionShape3D").position.y).is_equal_approx(0.25, 0.0001)
+	assert_float(collision.position.y).is_equal_approx(0.25, 0.0001)
 
 
 func test_persistence_round_trip_restores_pre_ready_and_post_ready_fields() -> void:
@@ -79,3 +81,37 @@ func test_persistence_round_trip_restores_pre_ready_and_post_ready_fields() -> v
 	assert_int(monster.warp_speed).is_equal(6)
 	assert_that(monster.transform).is_equal(Transform3D.IDENTITY)
 	assert_float(age.age).is_equal(20.0)
+
+
+func test_scene_has_fauna_persistence_and_capsule_collision() -> void:
+	var monster: Monster = auto_free(MONSTER_SCENE.instantiate())
+	var collision: CollisionShape3D = monster.get_node("CollisionShape3D") as CollisionShape3D
+
+	assert_bool(monster.is_in_group("fauna")).is_true()
+	assert_bool(monster.is_in_group("persist")).is_true()
+	assert_bool(collision.shape is CapsuleShape3D).is_true()
+	assert_float((collision.shape as CapsuleShape3D).radius).is_equal(0.25)
+	assert_float((collision.shape as CapsuleShape3D).height).is_equal(1.0)
+
+
+func test_process_clamps_scale_for_very_young_and_mature_monsters() -> void:
+	var monster: Monster = auto_free(MONSTER_SCENE.instantiate())
+	var age: MarbleAge = monster.get_node("MarbleAge")
+	monster.set("age", age)
+	var collision: CollisionShape3D = monster.get_node("CollisionShape3D") as CollisionShape3D
+	collision.shape = collision.shape.duplicate()
+	var shape: CapsuleShape3D = collision.shape as CapsuleShape3D
+
+	age.age = 0.0
+	monster._process(0.0)
+	assert_that(monster.get_node("MeshInstance3D").scale).is_equal(Vector3.ONE * 0.1)
+	assert_float(shape.radius).is_equal_approx(0.025, 0.0001)
+	assert_float(shape.height).is_equal_approx(0.1, 0.0001)
+	assert_float(collision.position.y).is_equal_approx(0.05, 0.0001)
+
+	age.age = monster.maturity * 2.0
+	monster._process(0.0)
+	assert_that(monster.get_node("MeshInstance3D").scale).is_equal(Vector3.ONE)
+	assert_float(shape.radius).is_equal_approx(0.25, 0.0001)
+	assert_float(shape.height).is_equal_approx(1.0, 0.0001)
+	assert_float(collision.position.y).is_equal_approx(0.5, 0.0001)

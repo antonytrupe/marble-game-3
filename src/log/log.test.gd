@@ -1,6 +1,8 @@
 class_name MarbleLogTest
 extends GdUnitTestSuite
 
+const LOG_SCENE: PackedScene = preload("res://src/log/log.tscn")
+
 
 func test_get_object_verbs_returns_requested_verbs_only() -> void:
 	var instance: MarbleLog = auto_free(MarbleLog.new())
@@ -48,3 +50,13 @@ func test_load_pre_ready_leaves_missing_fields_unchanged() -> void:
 
 	assert_that(instance.transform).is_equal(existing_transform)
 	assert_float(instance.log_scale).is_equal_approx(0.6, 0.0001)
+
+
+func test_scene_has_persistence_group_and_capsule_collision() -> void:
+	var instance: MarbleLog = auto_free(LOG_SCENE.instantiate())
+	var collision: CollisionShape3D = instance.get_node("CollisionShape3D") as CollisionShape3D
+
+	assert_bool(instance.is_in_group("persist")).is_true()
+	assert_bool(collision.shape is CapsuleShape3D).is_true()
+	assert_float((collision.shape as CapsuleShape3D).radius).is_equal(1.0)
+	assert_float((collision.shape as CapsuleShape3D).height).is_equal(9.0)
