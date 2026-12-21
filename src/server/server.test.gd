@@ -1,60 +1,57 @@
 class_name ServerTest
 extends GdUnitTestSuite
 
-#const WorldScene: PackedScene = preload("res://src/world/world.tscn")
-const ServerScene: PackedScene = preload("res://src/server/server.tscn")
+const ClientScene: PackedScene = preload("res://src/client/client.tscn")
+const MainMenuScene: PackedScene = preload("res://src/window/window.tscn")
 
-# The class under test
+var _game: Node
 var _server: Server
 var _world: World
 
-func before()->void:
-	pass
-	#const WorldScene: PackedScene = preload("res://src/world/world.tscn")
-	#const ServerScene: PackedScene = preload("res://src/server/server.tscn")
 
 func after_test() -> void:
-	# Clean up manually created nodes
-	if is_instance_valid(_world):
-		_world.free()
-	if is_instance_valid(_server):
-		if is_instance_valid(_server.players):
-			_server.players.free()
-		_server.free()
+	if is_instance_valid(_game):
+		get_tree().root.remove_child(_game)
+		_game.free()
+
 
 func before_test() -> void:
-	# Create an instance of the server script
+	_game = Node.new()
+	_game.name = "Game"
+	var client: Client = ClientScene.instantiate()
+	client.name = "Client"
 	_server = mock(Server, CALL_REAL_FUNC)
+	_server.name = "Server"
 	_world = mock(World)
+	_world.name = "World"
+	_add_unique_child(_world, "Characters")
+	_add_unique_child(_world, "Flora")
+	_add_unique_child(_world, "Fauna")
+	_add_unique_child(_world, "Terra")
+	_add_unique_child(_world, "WarpMonuments")
+	var items: Node3D = Node3D.new()
+	items.name = "Items"
+	_world.add_child(items)
+	_add_unique_child(_server, "UI", Control.new())
+	_add_unique_child(_server, "Players")
 
-	# Manually create the nodes that @onready would normally create
-	_world.characters = Node.new()
-	_world.characters.name = "Characters"
-	_world.add_child(_world.characters)
+	var main_menu: Node = MainMenuScene.instantiate()
+	main_menu.name = "MainMenu"
+	_game.add_child(client)
+	_game.add_child(_world)
+	_game.add_child(_server)
+	_game.add_child(main_menu)
+	get_tree().root.add_child(_game)
 
-	_world.terra = Node.new()
-	_world.terra.name = "Terra"
-	_world.add_child(_world.terra)
 
-	#_world.players = Node.new()
-	#_world.players.name = "Players"
-	#_world.add_child(_world.players)
-
-	_world.fauna = Node.new()
-	_world.fauna.name = "Fauna"
-	_world.add_child(_world.fauna)
-
-	_world.warp_monuments = Node.new()
-	_world.warp_monuments.name = "WarpMonuments"
-	_world.add_child(_world.warp_monuments)
-
-	# add_child(_world) # Don't add to tree if we don't need physics or _ready
-	_server.world = _world
-
-	# Mock players node on server
-	var players_node := Node.new()
-	players_node.name = "Players"
-	_server.players = players_node
+func _add_unique_child(parent: Node, child_name: String, child: Node = null) -> Node:
+	if child == null:
+		child = Node.new()
+	child.name = child_name
+	child.unique_name_in_owner = true
+	parent.add_child(child)
+	child.owner = parent
+	return child
 
 
 func test_takes_too_long()->void:
@@ -87,7 +84,8 @@ func test_spawn_spring_adds_it_to_terra() -> void:
 	_server.world = _world
 	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
 
-	var character: MarbleCharacter = auto_free(MarbleCharacter.new())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	_world.characters.add_child(character)
 	character.global_position = Vector3(0, 0, 0)
 	character.global_transform.basis = Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK)
 
@@ -119,41 +117,23 @@ func test_steam_signals_skipped_when_steam_disabled() -> void:
 func test_quit_without_steam_does_not_call_leave_lobby() -> void:
 	# When use_steam is false, quit should skip Steam.leaveLobby
 	_server.use_steam = false
-	# Add server to the scene tree so get_tree() is not null (needed by _persist)
-	# var s: Server = mock(Server, CALL_REAL_FUNC)
-	# add_child(s)
-	# Re-assign world since add_child triggers _ready which overwrites @onready vars
-	# s.use_steam = false
-	# s.world = _world
-	do_return(null).on(_server)._persist()
 	_server.quit()
-	# s.players.free()
-	# remove_child(s)
-	# s.free()
-# If we got here without error, Steam.leaveLobby was correctly skipped
 
 
 func test_on_peer_connected_enet_player_id_format() -> void:
 	# When use_steam is false, player_id should be "ENet_<peer_id>"
 	_server.use_steam = false
-	_server.players = auto_free(Node.new())
-
 	# Create a character from scene so @onready child nodes exist
-	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
 	_world.characters.add_child(character)
 
 	# Create a player with ENet naming
-	var player: Player = auto_free(Player.new())
+	var player: Player = Player.new()
 	player.name = "ENet_1"
 	player.peer_id = 1
 	player.current_character_id = "test_char"
 	_server.players.add_child(player)
-
-	# Mock client
-	var mock_client: Client = mock(Client)
-	mock_client.world = _server.world
-	_server.client = mock_client
 
 	_server._on_peer_connected(1)
 
@@ -163,81 +143,54 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 
 
 func test_on_peer_connected_enet_sets_friend_name() -> void:
-	# When use_steam is false, friend_name should be "Player_<peer_id>"
 	_server.use_steam = false
-	_server.players = auto_free(Node.new())
-
-	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
 	_server.world.characters.add_child(character)
 
-	var player: Player = auto_free(Player.new())
-	player.name = "ENet_42"
-	player.peer_id = 42
+	var player: Player = Player.new()
+	player.name = "ENet_1"
+	player.peer_id = 1
 	player.current_character_id = "test_char"
 	_server.players.add_child(player)
 
-	var mock_client: Client = auto_free(Client.new())
-	mock_client.world = _server.world
-	_server.client = mock_client
+	_server._on_peer_connected(1)
 
-	_server._on_peer_connected(42)
-
-	# Character should have the ENet-style player name
-	assert_str(character.player_name).is_equal("Player_42")
+	assert_str(character.player_name).is_equal("Player_1")
 
 
 func test_on_peer_connected_steam_player_id_format() -> void:
-	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
 	_world.characters.add_child(character)
-
-	var mock_client: Client = auto_free(Client.new())
-	mock_client.world = _server.world
-
-	# Add server to scene tree so multiplayer is not null
 	_server.use_steam = true
-	add_child(_server)
-	# Re-assign after add_child since _ready overwrites @onready vars
-	_server.world = _world
-	_server.client = mock_client
-	_server.players = auto_free(Node.new())
 
-	# Pre-create a player with Steam naming
-	var player: Player = auto_free(Player.new())
-	var fake_steam_id: int = 76561197960287930 # Example SteamID64
-	player.name = "Steam_" + str(fake_steam_id)
-	player.peer_id = 42
+	var player: Player = Player.new()
+	player.name = "Steam_0"
+	player.peer_id = 1
 	player.current_character_id = "test_char"
 	_server.players.add_child(player)
 
-	var target_peer_id: int = 42
-	do_return(fake_steam_id).on(_server).get_steam_id(any())
-	assert_int(_server.get_steam_id(target_peer_id)).is_equal(fake_steam_id)
+	_server._on_peer_connected(1)
 
-	do_return(player).on(_server)._create_player(42, "Steam_" + str(fake_steam_id))
-
-	_server._on_peer_connected(42)
-
-	remove_child(_server)
-
-	assert_bool(_server.connected_players.has(42)).is_true()
-	assert_object(_server.connected_players[42]).is_same(player)
-	assert_object(_server.connected_players[42].name).is_same(player.name)
+	assert_bool(_server.connected_players.has(1)).is_true()
+	assert_object(_server.connected_players[1]).is_same(player)
+	assert_str(_server.connected_players[1].name).is_equal("Steam_0")
 
 
 func test_chat_routes_to_enet_player() -> void:
 	# When use_steam is false, chat should look up player from connected_players
 	_server.use_steam = false
 
-	var character: MarbleCharacter = auto_free(MarbleCharacter.get_scene().instantiate())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
 	_world.characters.add_child(character)
 
-	var player: Player = auto_free(Player.new())
+	var player: Player = Player.new()
 	player.name = "ENet_1"
 	player.peer_id = 1
 	player.current_character_id = "test_char"
+	_server.players.add_child(player)
 
 	_server.connected_players[1] = player
 
