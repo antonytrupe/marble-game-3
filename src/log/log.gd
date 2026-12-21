@@ -81,7 +81,7 @@ func load_pre_ready(data: Dictionary) -> void:
 	if "transform" in data:
 		transform = str_to_var(data.transform)
 	if "log_scale" in data:
-		log_scale = log_scale
+		log_scale = data.log_scale
 
 func load_post_ready(_data: Dictionary) -> void:
 	pass

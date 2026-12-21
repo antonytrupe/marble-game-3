@@ -39,11 +39,10 @@ var value: float:
 func _init(p1: Variant = FactionStatic.Type.INDIVIDUAL,
 		p2: Variant = FactionStatic.OtherType.HATRED_KINSHIP,
 		p3: float = 0.0) -> void:
-	if p1 is float or p1 is int:
-		self.value = float(p1)
-	else:
-		if p1 is FactionStatic.Type:
-			self.type = p1
+	if p1 is FactionStatic.Type:
+		self.type = p1
 		if p2 is FactionStatic.OtherType:
 			self.other_type = p2
 		self.value = p3
+	elif p1 is float or p1 is int:
+		self.value = float(p1)

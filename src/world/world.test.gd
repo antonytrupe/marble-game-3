@@ -7,14 +7,26 @@ extends GdUnitTestSuite
 # TestSuite generated from
 const __source: String = 'res://src/world/world.gd'
 
+var _game: Node
+
+
+func after_test() -> void:
+	if is_instance_valid(_game):
+		get_tree().root.remove_child(_game)
+		_game.free()
+
 
 func test_get_ground_y() -> void:
 	# Verify get_ground_y returns the floor collision height
 	var world_scene: PackedScene = preload("res://src/world/world.tscn")
-	var world: World = auto_free(world_scene.instantiate())
-	add_child(world)
+	_game = Node.new()
+	_game.name = "Game"
+	get_tree().root.add_child(_game)
+	var world: World = world_scene.instantiate()
+	world.name = "World"
+	_game.add_child(world)
 	# Need to wait a physics frame for the space state to be available
-	await await_millis(100)
+	await get_tree().physics_frame
 	var y: float = world.get_ground_y(0.0, 0.0)
 	# The world scene has a floor collision shape at y=-6
 	assert_float(y).is_equal_approx(23.139923,.00001)

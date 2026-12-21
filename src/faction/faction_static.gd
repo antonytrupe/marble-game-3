@@ -27,9 +27,12 @@ const COLORS: Dictionary[String, Color] = {
 
 
 static func get_faction_name(faction: Variant) -> String:
-	if faction == null or faction == "" or faction == UNALIGNED:
+	if faction == null:
 		return UNALIGNED
-	return str(faction)
+	var faction_name: String = str(faction)
+	if faction_name.is_empty() or faction_name == UNALIGNED:
+		return UNALIGNED
+	return faction_name
 
 
 static func get_faction_color(faction: Variant) -> Color:

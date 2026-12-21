@@ -221,17 +221,17 @@ func test_default_faction_is_none() -> void:
 
 
 func test_setting_faction_assigns_faction() -> void:
-	instance.faction = Faction.new("Crimson Covenant")
+	instance.faction._init_default_relations("Crimson Covenant")
 	assert_that(instance.faction.get_main_faction()).is_equal("Crimson Covenant")
 
 
 func test_get_faction_name() -> void:
-	instance.faction = Faction.new("Azure Alliance")
+	instance.faction._init_default_relations("Azure Alliance")
 	assert_str(instance.get_faction_name()).is_equal("Azure Alliance")
 
 
 func test_faction_persisted_in_data() -> void:
-	instance.faction = Faction.new("Emerald Dominion")
+	instance.faction._init_default_relations("Emerald Dominion")
 	var data: Dictionary = instance.get_data()
 	assert_that(data.has("faction_from")).is_true()
 	assert_that(data.has("faction_relations")).is_true()
