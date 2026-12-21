@@ -56,8 +56,9 @@ func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
 func saw(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
 	debug('log saw')
 	server.spawn_cant(transform, scale.x)
+	var entity_key: String = Persistance.get_entity_key_for(self)
 	queue_free()
-	Persistance.delete.emit(self)
+	Persistance.delete.emit(entity_key)
 	return []
 
 

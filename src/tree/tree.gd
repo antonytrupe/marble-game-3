@@ -110,8 +110,9 @@ func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
 
 		for apple: Apple3D in apples:
 			apple.fall()
+		var entity_key: String = Persistance.get_entity_key_for(self)
 		queue_free()
-		Persistance.delete.emit(self )
+		Persistance.delete.emit(entity_key)
 	return []
 
 

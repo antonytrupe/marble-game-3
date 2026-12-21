@@ -31,6 +31,7 @@ func _multiplayer_signals() -> void:
 
 
 func _persistance_signals() -> void:
+	Persistance.load_started.connect(_clear_persisted_objects)
 	Persistance.load_object.connect(_load_object)
 	Persistance.load_finished.connect(_load_finished)
 
@@ -46,37 +47,48 @@ func _load_packed_scene(p_scene_file_path: String) -> PackedScene:
 	return ResourceLoader.load(p_scene_file_path) as PackedScene
 
 
+func _clear_persisted_objects() -> void:
+	for entity: Node in get_tree().get_nodes_in_group("persist"):
+		if not is_instance_valid(entity):
+			continue
+		var parent: Node = entity.get_parent()
+		if parent:
+			parent.remove_child(entity)
+			entity.free()
+
+
 func _load_object(object_name: String, data: Dictionary) -> void:
-	#var t:Node
-	var t: Node = get_node_or_null(data.parent + "/" + data.name)
+	var parent_path: String = str(data.get("parent", ""))
+	var node_name: String = str(data.get("name", ""))
+	var scene_file_path: String = str(data.get("scene_file_path", ""))
+	if node_name.is_empty() or node_name != object_name or parent_path.is_empty():
+		return
+	var parent: Node = get_node_or_null(parent_path)
+	if not parent or scene_file_path.is_empty() or not ResourceLoader.exists(scene_file_path):
+		return
+	var packed_scene: PackedScene = _load_packed_scene(scene_file_path)
+	if not packed_scene:
+		return
+	var t: Node = packed_scene.instantiate()
 	if not t:
-		if data.has("scene_file_path"):
-			t = _load_packed_scene(data.scene_file_path).instantiate()
-		#elif data.has("script"):
-		#t = _get_resource(data.script).new()
-		t.name = object_name.validate_node_name()
+		return
+	t.name = node_name.validate_node_name()
+
+	var existing: Node = parent.get_node_or_null(NodePath(str(t.name)))
+	if existing:
+		parent.remove_child(existing)
+		existing.free()
 
 	if t.has_signal("ready") and t.has_method("load_post_ready"):
-		t.ready.connect(t.load_post_ready.bind(data))
+		t.ready.connect(t.load_post_ready.bind(data), CONNECT_ONE_SHOT)
 
 	if t.has_method("load_pre_ready"):
 		t.load_pre_ready(data)
-
-	if ! t.get_parent():
-		get_node_or_null(data.parent).add_child(t)
+	parent.add_child(t)
 
 
 func _persist() -> void:
-	print('persisting')
-	debug('persisting')
-
-	#Persistance.persist.emit(self)
-
-	get_tree().get_nodes_in_group('persist').all(
-			func(n: Node) -> bool:
-				Persistance.persist.emit(n)
-				return true
-	)
+	Persistance.snapshot()
 
 
 func quit() -> void:
@@ -370,7 +382,7 @@ func _spawn_trees(count: int, center: Vector3, maturity_ratio: float=0.0, charac
 
 
 func spawn_log(p_position: Vector3, p_scale: float) -> MarbleLog:
-	var l: MarbleLog = MarbleLog.SCENE.instantiate()
+	var l: MarbleLog = _load_packed_scene("res://src/log/log.tscn").instantiate() as MarbleLog
 	l.name = l.name + "%010d" % randi()
 	l.position = p_position
 	l.log_scale = p_scale
@@ -491,7 +503,7 @@ func _spawn_saws(count: int, center: Vector3) -> void:
 func _spawn_logs(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var l: MarbleLog = MarbleLog.SCENE.instantiate()
+		var l: MarbleLog = _load_packed_scene("res://src/log/log.tscn").instantiate() as MarbleLog
 		l.name = l.name + "%010d" % randi()
 		l.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)

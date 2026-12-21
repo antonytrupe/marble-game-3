@@ -2,6 +2,7 @@ class_name PersistanceTest
 extends GdUnitTestSuite
 
 const PERSISTANCE_SCRIPT: Script = preload("res://src/server/persistance.gd")
+const SERIALIZER: Script = preload("res://src/server/persistence_serializer.gd")
 
 var persistance: Node
 var db: SQLite
@@ -14,68 +15,130 @@ func before_test() -> void:
 	db.path = ":memory:"
 	assert_bool(db.open_db()).is_true()
 	persistance.set("_db", db)
+	assert_bool(persistance.call("_init_db")).is_true()
 
 
 func after_test() -> void:
 	db.close_db()
+	persistance.free()
 
 
 func test_ready_connects_lifecycle_signals() -> void:
 	assert_bool(persistance.is_connected("load_game", Callable(persistance, "_load_game"))).is_true()
 	assert_bool(persistance.is_connected("new_game", Callable(persistance, "_new_game"))).is_true()
 	assert_bool(persistance.is_connected("delete", Callable(persistance, "_delete"))).is_true()
+	assert_bool(persistance.is_connected("persist", Callable(persistance, "_mark_dirty"))).is_true()
 
 
-func test_persist_creates_table_and_upserts_serialized_data() -> void:
-	var log: MarbleLog = auto_free(MarbleLog.new())
-	log.name = "SavedLog"
-	log.log_scale = 0.35
-	persistance.call("_persist", log)
-	log.log_scale = 0.7
-	persistance.call("_persist", log)
+func test_persist_signal_tracks_duplicate_entities_as_dirty_before_writing() -> void:
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "DirtyAcorn"
 
-	var rows: Array = db.select_rows("MarbleLog", "", ["name", "data"])
-	assert_that(persistance.get("tables")).is_equal(["MarbleLog"])
+	persistance.emit_signal("persist", acorn)
+	persistance.emit_signal("persist", acorn)
+	await get_tree().process_frame
+
+	assert_int(persistance.get("_dirty_entities").size()).is_equal(1)
+	assert_that(db.select_rows("entities", "", ["entity_key", "data"])).is_empty()
+	assert_bool(persistance.call("_flush_dirty")).is_true()
+	assert_int(db.select_rows("entities", "", ["entity_key", "data"]).size()).is_equal(1)
+
+
+func test_persist_uses_versioned_data_in_the_shared_entity_table() -> void:
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "VersionedAcorn"
+	persistance.call("_persist", acorn)
+	assert_bool(persistance.call("_flush_dirty")).is_true()
+
+	var rows: Array = db.select_rows("entities", "", ["entity_key", "data"])
 	assert_int(rows.size()).is_equal(1)
-	assert_str(rows[0].name).is_equal("SavedLog")
-	assert_float(JSON.parse_string(rows[0].data).log_scale).is_equal_approx(0.7, 0.0001)
+	assert_int(int(JSON.parse_string(rows[0].data).version)).is_equal(1)
+	assert_str(rows[0].entity_key).is_equal("%s/VersionedAcorn" % get_path())
 
 
-func test_create_table_does_not_duplicate_existing_table() -> void:
-	persistance.call("_persist", auto_free(MarbleLog.new()))
-	persistance.call("_create_table", "MarbleLog")
+func test_snapshot_persists_latest_state_and_coalesces_dirty_signals() -> void:
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "SnapshotAcorn"
+	acorn.transform.origin = Vector3(1, 2, 3)
+	persistance.emit_signal("persist", acorn)
+	acorn.transform.origin = Vector3(4, 5, 6)
 
-	assert_that(persistance.get("tables")).is_equal(["MarbleLog"])
+	assert_bool(persistance.call("snapshot")).is_true()
+	var rows: Array = db.select_rows("entities", "", ["data"])
+	var record: Dictionary = JSON.parse_string(rows[0].data)
+	assert_str(record.data.transform).is_equal(var_to_str(acorn.transform))
+
+
+func test_snapshot_serializes_acorn_and_fence_entities() -> void:
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var fence: Fence = auto_free(Fence.SCENE.instantiate())
+	add_child(acorn)
+	add_child(fence)
+	acorn.name = "SavedAcorn"
+	fence.name = "SavedFence"
+
+	assert_bool(persistance.call("snapshot")).is_true()
+	assert_int(db.select_rows("entities", "", ["entity_key"]).size()).is_equal(2)
+
+
+func test_malformed_persist_signal_is_ignored() -> void:
+	persistance.emit_signal("persist", "not an entity")
+	await get_tree().process_frame
+	assert_that(persistance.get("_dirty_entities")).is_empty()
+	assert_that(db.select_rows("entities", "", ["entity_key"])).is_empty()
+
+
+func test_serializer_rejects_unsupported_and_unknown_data_versions() -> void:
+	var malformed: Dictionary = {
+		"name": "Malformed",
+		"parent": "/root/Game/World/Items",
+		"scene_file_path": "res://src/log/log.tscn",
+		"unsupported": auto_free(Node.new()),
+	}
+	assert_str(SERIALIZER.encode_data(malformed)).is_empty()
+	assert_that(SERIALIZER.decode_data('{"version":99,"data":{}}')).is_empty()
 
 
 func test_load_all_entities_emits_each_stored_object() -> void:
-	var log: MarbleLog = auto_free(MarbleLog.new())
-	log.name = "LoadedLog"
-	log.log_scale = 0.45
-	persistance.call("_persist", log)
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "LoadedAcorn"
+	acorn.transform.origin = Vector3(1, 2, 3)
+	persistance.call("_persist", acorn)
+	persistance.call("_flush_dirty")
 	var loaded: Array[Dictionary] = []
 	persistance.connect("load_object", func(object_name: String, data: Dictionary) -> void: loaded.append({"name": object_name, "data": data}))
 
 	persistance.call("_load_all_entities")
 
 	assert_int(loaded.size()).is_equal(1)
-	assert_str(loaded[0].name).is_equal("LoadedLog")
-	assert_float(loaded[0].data.log_scale).is_equal_approx(0.45, 0.0001)
+	assert_str(loaded[0].name).is_equal("LoadedAcorn")
+	assert_str(loaded[0].data.transform).is_equal(var_to_str(acorn.transform))
+	assert_int(loaded[0].data.schema_version).is_equal(1)
 
 
 func test_delete_signal_removes_saved_object() -> void:
-	var log: MarbleLog = auto_free(MarbleLog.new())
-	log.name = "DeletedLog"
-	persistance.call("_persist", log)
-	persistance.emit_signal("delete", log)
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "DeletedAcorn"
+	persistance.call("_persist", acorn)
+	persistance.call("_flush_dirty")
+	persistance.emit_signal("delete", persistance.call("get_entity_key_for", acorn))
+	await get_tree().process_frame
+	persistance.call("_flush_dirty")
 
-	assert_that(db.select_rows("MarbleLog", "", ["name"])).is_empty()
+	assert_that(db.select_rows("entities", "", ["entity_key"])).is_empty()
 
 
 func test_load_game_refreshes_tables_loads_objects_and_emits_finished() -> void:
-	var log: MarbleLog = auto_free(MarbleLog.new())
-	log.name = "LoadGameLog"
-	persistance.call("_persist", log)
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "LoadGameAcorn"
+	persistance.call("_persist", acorn)
+	persistance.call("_flush_dirty")
 	var loaded_names: Array[String] = []
 	var finished: Array[bool] = []
 	persistance.connect("load_object", func(object_name: String, _data: Dictionary) -> void: loaded_names.append(object_name))
@@ -83,20 +146,41 @@ func test_load_game_refreshes_tables_loads_objects_and_emits_finished() -> void:
 
 	persistance.emit_signal("load_game")
 
-	assert_that(loaded_names).is_equal(["LoadGameLog"])
+	assert_that(loaded_names).is_equal(["LoadGameAcorn"])
 	assert_that(finished).has_size(1)
-	assert_bool(persistance.is_connected("persist", Callable(persistance, "_persist"))).is_true()
 
 
-func test_new_game_drops_existing_tables_and_emits_finished() -> void:
-	var log: MarbleLog = auto_free(MarbleLog.new())
-	log.name = "ExistingLog"
-	persistance.call("_persist", log)
+func test_new_game_clears_saved_entities_and_emits_finished() -> void:
+	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	add_child(acorn)
+	acorn.name = "ExistingAcorn"
+	persistance.call("_persist", acorn)
+	persistance.call("_flush_dirty")
 	var finished: Array[bool] = []
 	persistance.connect("load_finished", func() -> void: finished.append(true))
 
 	persistance.emit_signal("new_game")
 
-	assert_that(persistance.get("tables")).is_empty()
-	assert_that(db.select_rows("sqlite_schema", "type='table' and name='MarbleLog'", ["name"])).is_empty()
+	assert_that(db.select_rows("entities", "", ["entity_key"])).is_empty()
 	assert_that(finished).has_size(1)
+
+
+func test_legacy_flat_row_is_migrated_to_the_shared_table() -> void:
+	assert_bool(db.query("CREATE TABLE LegacyLog (name TEXT PRIMARY KEY, data TEXT NOT NULL);")).is_true()
+	var legacy_data: Dictionary = {
+		"name": "OldLog",
+		"parent": "/root/Game/World/Items",
+		"scene_file_path": "res://src/log/log.tscn",
+		"transform": var_to_str(Transform3D.IDENTITY),
+		"log_scale": 0.5,
+	}
+	assert_bool(db.query_with_bindings(
+			"INSERT INTO LegacyLog (name, data) VALUES (?, ?);",
+			["OldLog", JSON.stringify(legacy_data)]
+	)).is_true()
+	assert_bool(db.query("PRAGMA user_version = 0;")).is_true()
+
+	assert_bool(persistance.call("_migrate_legacy_tables")).is_true()
+	var rows: Array = db.select_rows("entities", "", ["entity_key", "data"])
+	assert_int(rows.size()).is_equal(1)
+	assert_str(rows[0].entity_key).is_equal("/root/Game/World/Items/OldLog")

@@ -64,7 +64,7 @@ func get_data() -> Dictionary:
 		"parent": str(get_parent().get_path()) if get_parent() else "",
 		"scene_file_path": get_scene_file_path(),
 		"transform": var_to_str(transform),
-		"age": age,
+		"age": age.age,
 		"berries": berries,
 		"warp_speed": warp_speed,
 	}

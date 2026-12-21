@@ -588,7 +588,7 @@ func server_warp(value: int) -> void:
 	if not _is_authorized_character_rpc() or value < 1:
 		return
 	warp_speed = value
-	Persistance.persist.emit("MarbleCharacter", self)
+	Persistance.persist.emit(self)
 
 
 func _set_warp_speed(w: int) -> void:

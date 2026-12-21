@@ -109,6 +109,17 @@ func save_node() -> Dictionary:
 	return save_dict
 
 
+func get_data() -> Dictionary:
+	var data: Dictionary = save_node()
+	data["parent"] = str(get_parent().get_path()) if get_parent() else ""
+	return data
+
+
+func load_pre_ready(node_data: Dictionary) -> void:
+	if node_data.has("transform"):
+		transform = str_to_var(node_data.transform)
+
+
 func load_post_ready(node_data: Dictionary) -> void:
 	if node_data.has("transform"):
 		transform = str_to_var(node_data["transform"])
