@@ -23,7 +23,7 @@ static func get_command_completions(line: String) -> Array[String]:
 	var command_separator: int = line.find(" ")
 	if command_separator == -1:
 		var command_prefix: String = line.substr(1).to_lower()
-		for command in COMMANDS:
+		for command: String in COMMANDS:
 			if command.begins_with(command_prefix):
 				completions.append("/" + command)
 		return completions
@@ -35,7 +35,7 @@ static func get_command_completions(line: String) -> Array[String]:
 	var item_prefix: String = line.substr(command_separator + 1).to_lower()
 	if item_prefix.contains(" "):
 		return completions
-	for item in SPAWN_ITEMS:
+	for item: String in SPAWN_ITEMS:
 		if item.begins_with(item_prefix):
 			completions.append("/spawn " + item)
 	return completions

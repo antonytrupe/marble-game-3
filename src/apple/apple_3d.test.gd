@@ -108,7 +108,7 @@ func test_collision_and_sleeping_state() -> void:
 
 	# Enable physics and wait for contact independently of the sleep transition.
 	apple.fall()
-	for _frame in MAX_CONTACT_FRAMES:
+	for _frame: int in MAX_CONTACT_FRAMES:
 		if apple.is_on_floor():
 			break
 		await get_tree().physics_frame
@@ -118,7 +118,7 @@ func test_collision_and_sleeping_state() -> void:
 		]
 	).is_true()
 
-	for _frame in MAX_SLEEP_FRAMES:
+	for _frame: int in MAX_SLEEP_FRAMES:
 		if apple.sleeping:
 			break
 		await get_tree().physics_frame

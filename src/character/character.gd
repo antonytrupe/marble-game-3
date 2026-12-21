@@ -211,7 +211,7 @@ func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
 
 func transfer(hand: INTERACT, items: Array, receiver: MarbleCharacter) -> bool:
 	_handle_drop(hand)
-	for item in items:
+	for item: Node in items:
 		receiver.receive_item(item)
 	return true
 

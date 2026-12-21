@@ -32,7 +32,9 @@ public partial class GdUnit4CSharpApi : RefCounted
 #pragma warning restore CA1711
 
 #pragma warning disable CA2213, SA1201
+#nullable enable annotations
     private CancellationTokenSource? executionCts;
+#nullable restore annotations
 #pragma warning restore CA2213, SA1201
 
     /// <summary>

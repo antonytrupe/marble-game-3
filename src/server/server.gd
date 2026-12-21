@@ -329,7 +329,7 @@ func _spawn_trees(count: int, center: Vector3, maturity_ratio: float=0.0, charac
 	var random_maturity_ratio: float = randf() * max_maturity_ratio
 
 	var existing_trees: Array[MarbleTree] = []
-	for node in world.flora.get_children():
+	for node: Node in world.flora.get_children():
 		if node is MarbleTree:
 			existing_trees.append(node)
 
@@ -342,9 +342,9 @@ func _spawn_trees(count: int, center: Vector3, maturity_ratio: float=0.0, charac
 		else:
 			pos = _get_random_vector(10 + count, center)
 
-		for attempt in 50:
+		for attempt: int in 50:
 			var too_close: bool = false
-			for tree_node in existing_trees:
+			for tree_node: MarbleTree in existing_trees:
 				if pos.distance_to(tree_node.position) < 5.0:
 					too_close = true
 					break
