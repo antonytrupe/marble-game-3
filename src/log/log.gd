@@ -1,7 +1,7 @@
 class_name MarbleLog
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/log/log.tscn")
+const SCENE: PackedScene = preload("res://src/log/log.tscn")
 @export var log_scale: float = 1
 #@export var warp_speed: float = 1
 

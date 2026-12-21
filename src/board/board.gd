@@ -1,7 +1,7 @@
 class_name Board
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/board/board.tscn")
+const SCENE: PackedScene = preload("res://src/board/board.tscn")
 
 @onready var server: Server = $/root/Game/Server
 

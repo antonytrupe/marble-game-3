@@ -1,7 +1,7 @@
 class_name Cant
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/cant/cant.tscn")
+const SCENE: PackedScene = preload("res://src/cant/cant.tscn")
 
 @onready var server: Server = $/root/Game/Server
 

@@ -1,7 +1,7 @@
 class_name Fence
 extends StaticBody3D
 
-static var scene: Resource = preload("res://src/fence/fence.tscn")
+const SCENE: PackedScene = preload("res://src/fence/fence.tscn")
 
 
 # Called when the node enters the scene tree for the first time.

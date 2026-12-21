@@ -132,5 +132,24 @@ func test_invalidate_cache_is_selective() -> void:
 
 	first.set_relation(RED, 0.5)
 	assert_int(Faction._relation_cache.size()).is_equal(1)
-	assert_bool(Faction._relation_cache.has(second._cache_key(third))).is_true()
-	assert_bool(Faction._relation_cache.has(first._cache_key(second))).is_false()
+	assert_bool(Faction._relation_cache.has(second.get_instance_id(), third.get_instance_id())).is_true()
+	assert_bool(Faction._relation_cache.has(first.get_instance_id(), second.get_instance_id())).is_false()
+
+
+func test_cache_entries_are_removed_when_faction_is_freed() -> void:
+	var first: Faction = Faction.new()
+	var second: Faction = Faction.new()
+	var third: Faction = Faction.new()
+	first.get_overall_relation(second)
+	second.get_overall_relation(third)
+	var first_id: int = first.get_instance_id()
+	var second_id: int = second.get_instance_id()
+	var third_id: int = third.get_instance_id()
+
+	first.free()
+
+	assert_bool(Faction._relation_cache.has(first_id, second_id)).is_false()
+	assert_bool(Faction._relation_cache.has(second_id, third_id)).is_true()
+	assert_int(Faction._relation_cache.size()).is_equal(1)
+	second.free()
+	third.free()

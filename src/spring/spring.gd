@@ -1,7 +1,7 @@
 class_name Spring
 extends Node3D
 
-static var scene: Resource = preload("res://src/spring/spring.tscn")
+const SCENE: PackedScene = preload("res://src/spring/spring.tscn")
 
 @onready var world: World = $/root/Game/World
 

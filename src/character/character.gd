@@ -2,14 +2,12 @@ class_name MarbleCharacter
 extends CharacterBody3D
 
 #region static, enums, and consts
+const CHAT_BUBBLE_SCENE: PackedScene = preload("res://src/chat_bubble/ChatBubble.tscn")
+
 ## Loaded lazily to avoid the character script importing its own scene while
 ## the scene is being parsed by gdUnit4.
-static var scene: Resource
-
-static func get_scene() -> Resource:
-	if scene == null:
-		scene = load("res://src/character/character.tscn")
-	return scene
+static func get_scene() -> PackedScene:
+	return load("res://src/character/character.tscn") as PackedScene
 
 enum INTERACT {RIGHT, LEFT}
 
@@ -478,7 +476,7 @@ func server_fly() -> void:
 #this the function that runs on all the peers that only the server can call
 @rpc("authority", "call_local", "reliable", 1)
 func chat_bubble(message: String) -> void:
-	var bubble: Bubble = load("res://src/chat_bubble/ChatBubble.tscn").instantiate()
+	var bubble: Bubble = CHAT_BUBBLE_SCENE.instantiate()
 	bubble.text = message
 	chat_bubbles.add_child(bubble)
 

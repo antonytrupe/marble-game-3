@@ -1,9 +1,6 @@
 class_name Server
 extends Node
 
-## key is scene_file_path
-var scenes: Dictionary[String, Resource] = {}
-
 ## key is unique id
 ## e.g. Steam:steam_id.
 ## Any player that has ever logged in will have an entry here
@@ -45,10 +42,8 @@ func _load_finished() -> void:
 	world.visible = true
 
 
-func _get_resource_(p_scene_file_path: String) -> Resource:
-	if not scenes.has(p_scene_file_path):
-		scenes[p_scene_file_path] = load(p_scene_file_path)
-	return scenes[p_scene_file_path]
+func _load_packed_scene(p_scene_file_path: String) -> PackedScene:
+	return ResourceLoader.load(p_scene_file_path) as PackedScene
 
 
 func _load_object(object_name: String, data: Dictionary) -> void:
@@ -56,7 +51,7 @@ func _load_object(object_name: String, data: Dictionary) -> void:
 	var t: Node = get_node_or_null(data.parent + "/" + data.name)
 	if not t:
 		if data.has("scene_file_path"):
-			t = _get_resource_(data.scene_file_path).instantiate()
+			t = _load_packed_scene(data.scene_file_path).instantiate()
 		#elif data.has("script"):
 		#t = _get_resource(data.script).new()
 		t.name = object_name.validate_node_name()
@@ -259,7 +254,7 @@ func _get_random_vector(radius: float, center: Vector3) -> Vector3:
 
 
 func _spawn_warp_monument(center: Vector3) -> void:
-	var m: WarpMonument = WarpMonument.scene.instantiate()
+	var m: WarpMonument = WarpMonument.SCENE.instantiate()
 	#WARP_MONUMENT_SCENE.instantiate()
 	m.name = m.name + "%010d" % randi()
 	#var chunk = chunks.get_chunk(center)
@@ -276,7 +271,7 @@ func _spawn_warp_monument(center: Vector3) -> void:
 func _spawn_acorns(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var acorn: Acorn = Acorn.scene.instantiate()
+		var acorn: Acorn = Acorn.SCENE.instantiate()
 		acorn.name = acorn.name + "%010d" % randi()
 		acorn.global_position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(acorn.global_position)
@@ -286,7 +281,7 @@ func _spawn_acorns(count: int, center: Vector3) -> void:
 func _spawn_bushes(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var bush: MarbleBush = MarbleBush.scene.instantiate()
+		var bush: MarbleBush = MarbleBush.SCENE.instantiate()
 		bush.name = bush.name + "%010d" % randi()
 		bush.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(bush.global_position)
@@ -296,7 +291,7 @@ func _spawn_bushes(count: int, center: Vector3) -> void:
 func _spawn_axe(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var axe: Axe = Axe.scene.instantiate()
+		var axe: Axe = Axe.SCENE.instantiate()
 		axe.name = axe.name + "%010d" % randi()
 		axe.position = _get_random_vector(1, center)
 
@@ -334,7 +329,7 @@ func _spawn_trees(count: int, center: Vector3, maturity_ratio: float=0.0, charac
 				break
 			pos = _get_random_vector(10 + count, center)
 
-		var tree: MarbleTree = MarbleTree.scene.instantiate()
+		var tree: MarbleTree = MarbleTree.SCENE.instantiate()
 		tree.name = tree.name + "%010d" % randi()
 		#TODO do this more righter
 		tree.position = pos
@@ -351,7 +346,7 @@ func _spawn_trees(count: int, center: Vector3, maturity_ratio: float=0.0, charac
 
 
 func spawn_log(p_position: Vector3, p_scale: float) -> MarbleLog:
-	var l: MarbleLog = MarbleLog.scene.instantiate()
+	var l: MarbleLog = MarbleLog.SCENE.instantiate()
 	l.name = l.name + "%010d" % randi()
 	l.position = p_position
 	l.log_scale = p_scale
@@ -366,7 +361,7 @@ func spawn_log(p_position: Vector3, p_scale: float) -> MarbleLog:
 
 
 func spawn_stump(p_position: Vector3, maturity_ratio: float=1.0) -> void:
-	var stump: Stump = Stump.scene.instantiate()
+	var stump: Stump = Stump.SCENE.instantiate()
 	stump.name = stump.name + "%010d" % randi()
 	stump.position = p_position
 	stump.stump_scale = maturity_ratio
@@ -378,7 +373,7 @@ func spawn_stump(p_position: Vector3, maturity_ratio: float=1.0) -> void:
 
 
 func spawn_cant(p_transform: Transform3D, _p_scale: float) -> Cant:
-	var c: Cant = Cant.scene.instantiate()
+	var c: Cant = Cant.SCENE.instantiate()
 	c.name = c.name + "%010d" % randi()
 	c.transform = p_transform
 	#c.log_scale = p_scale
@@ -392,7 +387,7 @@ func spawn_cant(p_transform: Transform3D, _p_scale: float) -> Cant:
 
 
 func _spawn_cant(p_position: Vector3) -> Cant:
-	var b: Cant = Cant.scene.instantiate()
+	var b: Cant = Cant.SCENE.instantiate()
 	b.name = b.name + "%010d" % randi()
 	b.position = p_position
 	#c.log_scale = p_scale
@@ -408,7 +403,7 @@ func _spawn_cant(p_position: Vector3) -> Cant:
 func _spawn_cants(count: int, p_position: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var b: Cant = Cant.scene.instantiate()
+		var b: Cant = Cant.SCENE.instantiate()
 		b.name = b.name + "%010d" % randi()
 		b.position = p_position
 		#c.log_scale = p_scale
@@ -423,7 +418,7 @@ func _spawn_cants(count: int, p_position: Vector3) -> void:
 func _spawn_boards(p_position: Vector3, count: int) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var b: Board = Board.scene.instantiate()
+		var b: Board = Board.SCENE.instantiate()
 		b.name = b.name + "%010d" % randi()
 		b.position = _get_random_vector(2 + count, p_position)
 		#c.log_scale = p_scale
@@ -436,7 +431,7 @@ func _spawn_boards(p_position: Vector3, count: int) -> void:
 
 
 func spawn_board(p_transform: Transform3D, _p_scale: float) -> Board:
-	var b: Board = Board.scene.instantiate()
+	var b: Board = Board.SCENE.instantiate()
 	b.name = b.name + "%010d" % randi()
 	b.transform = p_transform
 	#c.log_scale = p_scale
@@ -452,7 +447,7 @@ func spawn_board(p_transform: Transform3D, _p_scale: float) -> Board:
 func _spawn_apples(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 10000)
 	for i: int in count:
-		var apple: Apple3D = Apple3D.scene.instantiate()
+		var apple: Apple3D = Apple3D.SCENE.instantiate()
 		apple.name = apple.name + "%010d" % randi()
 		apple.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)
@@ -462,7 +457,7 @@ func _spawn_apples(count: int, center: Vector3) -> void:
 func _spawn_saws(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var l: Saw = Saw.scene.instantiate()
+		var l: Saw = Saw.SCENE.instantiate()
 		l.name = l.name + "%010d" % randi()
 		l.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)
@@ -472,7 +467,7 @@ func _spawn_saws(count: int, center: Vector3) -> void:
 func _spawn_logs(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var l: MarbleLog = MarbleLog.scene.instantiate()
+		var l: MarbleLog = MarbleLog.SCENE.instantiate()
 		l.name = l.name + "%010d" % randi()
 		l.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)
@@ -483,7 +478,7 @@ func _spawn_stones(quantity: int, p: Vector3) -> void:
 	print('_spawn_stones')
 	quantity = clampi(quantity, 1, 100)
 	for i: int in quantity:
-		var stone: Stone = Stone.scene.instantiate()
+		var stone: Stone = Stone.SCENE.instantiate()
 		stone.name = stone.name + "%010d" % randi()
 		stone.position = _get_random_vector(10, p)
 		#var chunk: Chunk = chunks.get_chunk(stone.global_position)
@@ -491,7 +486,7 @@ func _spawn_stones(quantity: int, p: Vector3) -> void:
 
 
 func _spawn_spring(character: MarbleCharacter) -> void:
-	var spring: Spring = Spring.scene.instantiate()
+	var spring: Spring = Spring.SCENE.instantiate()
 	spring.name = spring.name + "%010d" % randi()
 
 	var forward: Vector3 = -character.global_transform.basis.z.normalized()
@@ -504,7 +499,7 @@ func _spawn_spring(character: MarbleCharacter) -> void:
 
 func _spawn_mob(count: int, center: Vector3) -> void:
 	for i: int in count:
-		var mob: Monster = Monster.scene.instantiate()
+		var mob: Monster = Monster.SCENE.instantiate()
 		mob.name = mob.name + "%010d" % randi()
 		#var chunk = chunks.get_chunk(center)
 		var y: float = randf_range(0, PI)
@@ -518,7 +513,7 @@ func _spawn_mob(count: int, center: Vector3) -> void:
 ## peer_id from multiplayer_peer
 ## player_id Steam:steam_id
 func _create_player(peer_id: int, player_id: String) -> Player:
-	var p: Player = Player.scene.instantiate()
+	var p: Player = Player.SCENE.instantiate()
 	p.peer_id = peer_id
 	p.name = player_id
 	var c: MarbleCharacter = _create_character()
@@ -597,7 +592,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 func _spawn_trinkets(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var t: Trinket = Trinket.get_scene().instantiate()
+		var t: Trinket = Trinket.SCENE.instantiate()
 		t.name = t.name + "%010d" % randi()
 		t.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)
@@ -607,7 +602,7 @@ func _spawn_trinkets(count: int, center: Vector3) -> void:
 func _spawn_fence(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var l: Fence = Fence.scene.instantiate()
+		var l: Fence = Fence.SCENE.instantiate()
 		l.name = l.name + "%010d" % randi()
 		l.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)

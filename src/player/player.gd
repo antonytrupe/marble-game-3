@@ -1,7 +1,7 @@
 class_name Player
 extends Node
 
-static var scene: Resource = preload("res://src/player/player.tscn")
+const SCENE: PackedScene = preload("res://src/player/player.tscn")
 
 ## eg Steam:steam_id
 #var name: String

@@ -7,7 +7,7 @@ const VISIBILITY_THRESHOLD_MINUTES: int = 6000
 const VISIBILITY_THRESHOLD_HOURS: int = 60000
 const HOURS_IN_CLOCK_FACE: float = 12.0
 
-static var scene: Resource = preload("res://src/warp_monument/warp_monument.tscn")
+const SCENE: PackedScene = preload("res://src/warp_monument/warp_monument.tscn")
 
 @export var age: MarbleAge = MarbleAge.new()
 @export var warp_speed: int = 1: set = _set_warp_speed

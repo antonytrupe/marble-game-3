@@ -1,12 +1,7 @@
 class_name Faction extends Node
 
 ## Global cache of overall-relation results between Faction pairs.
-## Key: packed int64 built from both instance IDs (smaller first).
-static var _relation_cache: Dictionary[int, float] = {}
-
-## Global dependency map linking a single Faction instance ID to all its 64-bit cache keys.
-## Key: single Faction instance ID. Value: Array of 64-bit combined keys.
-static var _dependency_index: Dictionary[int, Array] = {}
+static var _relation_cache: DualKeyCache = DualKeyCache.new()
 
 ## Cached result of get_main_faction(). Invalidated when relations change.
 var _main_faction_cache: String = FactionStatic.UNALIGNED
@@ -25,6 +20,11 @@ var _relations: Dictionary[String, FactionRelation] = {}:
 
 func _ready() -> void:
 	pass
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_relation_cache.invalidate_by_single_piece(get_instance_id())
 
 
 func _init(faction: String = FactionStatic.UNALIGNED, initial_value: float = 0.0) -> void:
@@ -71,12 +71,13 @@ func get_relation(faction: String) -> float:
 ## Returns an overall relation score toward another character by averaging
 ## the difference across all faction relations both characters share.
 ## Positive = similar allegiances (attract), negative = opposing (repel).
-## Results are cached globally; call invalidate_cache() if relations change.
+## Results are cached globally and invalidated when either faction's relations change or it is freed.
 func get_overall_relation(other: Faction) -> float:
 	var _start_time: int = Time.get_ticks_usec()
-	var key: int = _cache_key(other)
-	if key in _relation_cache:
-		return _relation_cache[key]
+	var my_id: int = get_instance_id()
+	var other_id: int = other.get_instance_id()
+	if _relation_cache.has(my_id, other_id):
+		return _relation_cache.get_value(my_id, other_id)
 
 	var total: float = 0.0
 	var count: int = 0
@@ -95,12 +96,7 @@ func get_overall_relation(other: Faction) -> float:
 
 	var result: float = 0.0 if count == 0 else total / count
 
-	# Save to cache
-	_relation_cache[key] = result
-
-	# Register dependencies for selective updates later
-	_register_dependency(get_instance_id(), key)
-	_register_dependency(other.get_instance_id(), key)
+	_relation_cache.insert(my_id, other_id, result)
 	return result
 
 
@@ -127,57 +123,11 @@ func _init_default_relations(my_faction: String) -> void:
 			_relations[f] = FactionRelation.new(randf_range(-0.8, -0.2))
 
 
-## Builds a symmetric cache key from two Faction instances using 64-bit bit-shifting.
-## Lower 32 bits store the smaller ID, upper 32 bits store the larger ID.
-func _cache_key(other: Faction) -> int:
-	var a: int = get_instance_id()
-	var b: int = other.get_instance_id()
-	if a > b:
-		var tmp: int = a
-		a = b
-		b = tmp
-	return (a << 32) | (b & 0xFFFFFFFF)
-
-
-## Links an individual instance ID to a global cache key entry.
-func _register_dependency(instance_id: int, combined_key: int) -> void:
-	if not _dependency_index.has(instance_id):
-		_dependency_index[instance_id] = [] as Array[int]
-
-	if not _dependency_index[instance_id].has(combined_key):
-		_dependency_index[instance_id].append(combined_key)
-
-
-## Removes only the cached relation entries that involve this specific Faction instance.
 func _invalidate_cache() -> void:
 	_main_faction_dirty = true
-	var my_id: int = get_instance_id()
-
-	if not _dependency_index.has(my_id):
-		return # No entries cached for this faction yet
-
-	# Duplicate array to safely mutate references while looping
-	var affected_keys: Array = _dependency_index[my_id].duplicate()
-
-	for combined_key: int in affected_keys:
-		# Wipe out the paired evaluation score
-		_relation_cache.erase(combined_key)
-
-		# Break down the key to locate and clean the sibling faction's index array
-		var a: int = combined_key >> 32
-		var b: int = combined_key & 0xFFFFFFFF
-		var sibling_id: int = b if a == my_id else a
-
-		if _dependency_index.has(sibling_id):
-			_dependency_index[sibling_id].erase(combined_key)
-			if _dependency_index[sibling_id].is_empty():
-				_dependency_index.erase(sibling_id)
-
-	# Erase this instance's complete dependency index row
-	_dependency_index.erase(my_id)
+	_relation_cache.invalidate_by_single_piece(get_instance_id())
 
 
 ## Clears the entire relation cache. Call when bulk changes occur.
 static func clear_cache() -> void:
 	_relation_cache.clear()
-	_dependency_index.clear()

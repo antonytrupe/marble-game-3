@@ -1,12 +1,10 @@
 class_name Axe
 extends RigidBody3D
 
-static var scene: Resource = load("res://src/axe/axe.tscn")
+const SCENE: PackedScene = preload("res://src/axe/axe.tscn")
 
-static func get_scene() -> Resource:
-	if scene == null:
-		scene = load("res://src/axe/axe.tscn")
-	return scene
+static func get_scene() -> PackedScene:
+	return SCENE
 
 @onready var marble_item: MarbleItem = $MarbleItem
 

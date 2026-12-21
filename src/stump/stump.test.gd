@@ -3,12 +3,12 @@ extends GdUnitTestSuite
 
 
 func test_ready_clamps_scale_to_supported_range() -> void:
-	var large_stump: Stump = auto_free(Stump.scene.instantiate())
+	var large_stump: Stump = auto_free(Stump.SCENE.instantiate())
 	large_stump.load_pre_ready({"stump_scale": 2.0})
 	add_child(large_stump)
 	assert_that(large_stump.scale).is_equal(Vector3.ONE)
 
-	var small_stump: Stump = auto_free(Stump.scene.instantiate())
+	var small_stump: Stump = auto_free(Stump.SCENE.instantiate())
 	small_stump.load_pre_ready({"stump_scale": 0.0})
 	add_child(small_stump)
 	assert_that(small_stump.scale).is_equal(Vector3.ONE * 0.01)

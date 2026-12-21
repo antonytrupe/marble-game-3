@@ -2,7 +2,7 @@ class_name Saw
 extends RigidBody3D
 
 
-static var scene: Resource = preload("res://src/saw/saw.tscn")
+const SCENE: PackedScene = preload("res://src/saw/saw.tscn")
 
 
 func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:

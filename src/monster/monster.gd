@@ -16,7 +16,7 @@ enum MODE {
 }
 const SPEED_MULTIPLIER: float = 1.0 / 24.0
 
-static var scene: Resource = preload("res://src/monster/monster.tscn")
+const SCENE: PackedScene = preload("res://src/monster/monster.tscn")
 
 
 @export var speed: float = 30.0

@@ -2,7 +2,7 @@ class_name MarbleBush
 extends Node3D
 
 
-static var scene: Resource = preload("res://src/bush/bush.tscn")
+const SCENE: PackedScene = preload("res://src/bush/bush.tscn")
 
 #8 years
 @export var maturity: int = MarbleAge.SECONDS_IN_YEAR * 8

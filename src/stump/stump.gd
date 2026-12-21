@@ -1,7 +1,7 @@
 class_name Stump
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/stump/stump.tscn")
+const SCENE: PackedScene = preload("res://src/stump/stump.tscn")
 #@export var maturity: int = MarbleAge.SECONDS_IN_YEAR * 8
 @export var stump_scale: float = 1
 #@onready var age: MarbleAge = %MarbleAge

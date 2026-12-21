@@ -82,7 +82,7 @@ func test_get_subject_verbs_returns_pick_up() -> void:
 
 func test_get_subject_verbs_returns_transfer() -> void:
 	var verbs: Array[Callable] = instance.get_subject_verbs()
-	var trinket: Trinket = auto_free(Trinket.scene.instantiate())
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	instance.right_inventory = trinket
 	assert_that(verbs.size()).is_greater(0)
 	assert_that(verbs.map(func(f: Callable)-> String: return f.get_method())).contains("transfer")
@@ -110,7 +110,7 @@ func test_mock_raycast_is_colliding() -> void:
 
 
 func test_pick_up_item_right_hand() -> void:
-	var trinket: Trinket = auto_free(Trinket.scene.instantiate())
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	add_child(trinket)
 	do_return(true).on(instance).is_server()
 	do_return(true).on(instance).raycast_is_colliding()
@@ -122,7 +122,7 @@ func test_pick_up_item_right_hand() -> void:
 
 
 func test_pick_up_item_left_hand() -> void:
-	var trinket: Trinket = auto_free(Trinket.scene.instantiate())
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	add_child(trinket)
 	do_return(true).on(instance).is_server()
 	do_return(true).on(instance).raycast_is_colliding()
@@ -134,7 +134,7 @@ func test_pick_up_item_left_hand() -> void:
 
 
 func test_pick_up_trinket_right_hand_rotation_alignment() -> void:
-	var trinket: Trinket = auto_free(Trinket.scene.instantiate())
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	add_child(trinket)
 	# Set a specific rotation for the trinket
 	trinket.rotation = Vector3(1, 1, 1)
@@ -153,7 +153,7 @@ func test_pick_up_trinket_right_hand_rotation_alignment() -> void:
 func test_transfer_trinket_from_character_to_character() -> void:
 	var receiver: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	add_child(receiver)
-	var trinket: Trinket = auto_free(Trinket.scene.instantiate())
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	add_child(trinket)
 	instance.right_inventory = trinket
 	assert_that(instance.right_inventory).is_equal(trinket)
@@ -172,7 +172,7 @@ func test_transfer_trinket_from_character_to_character_via_interact() -> void:
 	add_child(receiver)
 	do_return(receiver).on(instance).get_target()
 
-	var trinket: Trinket = auto_free(Trinket.scene.instantiate())
+	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	add_child(trinket)
 	#do_return(trinket).on(instance).get_target()
 
@@ -196,7 +196,7 @@ func test_transfer_axe_from_character_to_character_via_interact() -> void:
 	add_child(receiver)
 	do_return(receiver).on(instance).get_target()
 
-	var axe: Axe = auto_free(Axe.scene.instantiate())
+	var axe: Axe = auto_free(Axe.SCENE.instantiate())
 	add_child(axe)
 	#do_return(trinket).on(instance).get_target()
 

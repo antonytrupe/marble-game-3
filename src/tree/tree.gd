@@ -2,8 +2,8 @@ class_name MarbleTree
 extends StaticBody3D
 
 
-const APPLE_SCENE: Resource = preload("res://src/apple/apple_3d.tscn")
-static var scene: Resource = preload("res://src/tree/tree.tscn")
+const APPLE_SCENE: PackedScene = preload("res://src/apple/apple_3d.tscn")
+const SCENE: PackedScene = preload("res://src/tree/tree.tscn")
 
 @export var maturity: int = MarbleAge.SECONDS_IN_YEAR * 8
 @export var warp_speed: float = 1

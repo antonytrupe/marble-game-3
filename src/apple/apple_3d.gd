@@ -1,7 +1,7 @@
 class_name Apple3D
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/apple/apple_3d.tscn")
+const SCENE: PackedScene = preload("res://src/apple/apple_3d.tscn")
 
 #apples take 150 days to mature
 ##days

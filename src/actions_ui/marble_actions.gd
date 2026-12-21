@@ -1,7 +1,7 @@
 class_name ActionsWindow
 extends Control
 
-const ACTIONHROW_SCENE: Resource = preload("res://src/actions_ui/action_h_box.tscn")
+const ACTIONHROW_SCENE: PackedScene = preload("res://src/actions_ui/action_h_box.tscn")
 
 @onready var list: VBoxContainer = %VBoxContainer
 @onready var client: Client = $/root/Game/Client

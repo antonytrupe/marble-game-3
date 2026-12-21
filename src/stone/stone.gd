@@ -1,7 +1,7 @@
 class_name Stone
 extends RigidBody3D
 
-static var scene: Resource = preload("res://src/stone/stone.tscn")
+const SCENE: PackedScene = preload("res://src/stone/stone.tscn")
 
 #@export var birth_date: int = 0:
 	#set = set_birth_date
