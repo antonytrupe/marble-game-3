@@ -16,3 +16,14 @@ func test_load_pre_ready_restores_transform() -> void:
 	cant.load_pre_ready({"transform": var_to_str(expected)})
 
 	assert_that(cant.transform).is_equal(expected)
+
+
+func test_get_data_serializes_name_and_transform() -> void:
+	var cant: Cant = auto_free(Cant.new())
+	cant.name = "TestCant"
+	var expected_transform: Transform3D = Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
+	cant.transform = expected_transform
+
+	var data: Dictionary = cant.get_data()
+	assert_str(data.name).is_equal("TestCant")
+	assert_str(data.transform).is_equal(var_to_str(expected_transform))
