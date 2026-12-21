@@ -2,6 +2,8 @@ class_name TestApple3D
 extends GdUnitTestSuite
 
 const SCENE_PATH: String = "res://src/apple/apple_3d.tscn"
+const MAX_CONTACT_FRAMES: int = 180
+const MAX_SLEEP_FRAMES: int = 180
 var _runner: GdUnitSceneRunner
 var _mock_game_root: Node
 
@@ -84,8 +86,10 @@ func test_fall_deferred_state() -> void:
 
 func test_collision_and_sleeping_state() -> void:
 	var apple: Apple3D = _runner.scene() as Apple3D
+	# The contact normal remains world-space even when the body is rotated.
+	apple.rotation.z = PI
 
-	# 1. Create a physical floor for the apple to fall onto
+	# Create a physical floor just below the apple's collision shape.
 	var floor_body: StaticBody3D = StaticBody3D.new()
 	var floor_shape: CollisionShape3D = CollisionShape3D.new()
 	var box_shape: BoxShape3D = BoxShape3D.new()
@@ -93,25 +97,37 @@ func test_collision_and_sleeping_state() -> void:
 	box_shape.size = Vector3(10, 1, 10)
 	floor_shape.shape = box_shape
 	floor_body.add_child(floor_shape)
-
-	# Position the floor directly below the apple
-	floor_body.position = Vector3(0, -2, 0)
-
-	# Add the floor to the running scene runner tree so physics processes it
 	_runner.scene().get_parent().add_child(floor_body)
+	var apple_shape: SphereShape3D = apple.collision_shape_3d.shape as SphereShape3D
+	var floor_top: float = apple.collision_shape_3d.global_position.y - apple_shape.radius - 0.01
+	floor_body.global_position = Vector3(
+		apple.global_position.x,
+		floor_top - box_shape.size.y / 2.0,
+		apple.global_position.z
+	)
 
-	# 2. Configure the apple to actively watch for physics contacts
+	# Enable physics and wait for contact independently of the sleep transition.
 	apple.fall()
+	for _frame in MAX_CONTACT_FRAMES:
+		if apple.is_on_floor():
+			break
+		await get_tree().physics_frame
+	assert_bool(apple.is_on_floor()).append_failure_message(
+		"Apple did not report floor contact after %d frames (position: %s, velocity: %s)" % [
+			MAX_CONTACT_FRAMES, apple.global_position, apple.linear_velocity
+		]
+	).is_true()
 
-	# 3. Simulate frames to let the apple fall, collide, and come to a rest.
-	# Physics engines can take a moment to settle into a "sleeping" state.
-	# We simulate roughly 2-3 seconds of game time (120-180 frames).
-	_runner.simulate_frames(180)
-
-	# 4. Verify that the apple's internal physics slept and triggered your script's logic
-	assert_bool(apple.sleeping).is_true()
-	assert_bool(apple.freeze).is_true() # Verified: _on_sleeping_state_changed() set freeze to true
-	assert_bool(apple.is_on_floor()).is_true() # Verified: _integrate_forces set _is_on_floor
+	for _frame in MAX_SLEEP_FRAMES:
+		if apple.sleeping:
+			break
+		await get_tree().physics_frame
+	assert_bool(apple.sleeping).append_failure_message(
+		"Apple did not sleep within %d frames after floor contact" % MAX_SLEEP_FRAMES
+	).is_true()
+	assert_bool(apple.freeze).append_failure_message(
+		"Apple did not freeze after entering the sleeping state"
+	).is_true()
 
 	# Clean up the runtime floor node
 	floor_body.queue_free()

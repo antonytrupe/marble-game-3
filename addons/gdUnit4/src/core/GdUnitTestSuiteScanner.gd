@@ -283,9 +283,6 @@ static func _to_naming_convention(file_name: String) -> String:
 			return GdObjects.to_snake_case(file_name + "Test")
 		GdUnitSettings.NAMING_CONVENTIONS.PASCAL_CASE:
 			return GdObjects.to_pascal_case(file_name + "Test")
-		GdUnitSettings.NAMING_CONVENTIONS.TONY_CASE:
-			# TONY_CASE: file.gd -> file.test.gd with class FileTest
-			return GdObjects.to_pascal_case(file_name + "Test")
 	push_error("Unexpected case")
 	return "-<Unexpected>-"
 

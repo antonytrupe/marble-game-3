@@ -81,10 +81,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_is_on_floor = false
 
 	for i: int in range(state.get_contact_count()):
-		# Local normal points from the collider toward this RigidBody
+		# Despite the method name, Godot returns this normal in global coordinates.
 		var normal: Vector3 = state.get_contact_local_normal(i)
 
-		# In 3D, a normal pointing UP (Vector3.UP) indicates a floor.
 		# Use a dot product to allow for slopes (e.g., > 0.7 for ~45 degrees).
 		if normal.dot(Vector3.UP) > 0.7:
 			_is_on_floor = true

@@ -67,16 +67,16 @@ The project uses [GdUnit4](https://github.com/Mike-Exner/gdUnit4) for testing.
 Set `GODOT_BIN` to the Godot .NET console executable, then run the GdUnit4 runner from the project root. For example, in PowerShell:
 
 ```powershell
-& $env:GODOT_BIN --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c
+& $env:GODOT_BIN --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode
 ```
 
-To run tests for a specific directory, replace `res://src` with its path, for example `res://src/axe`.
+The `--ignoreHeadlessMode` option bypasses GdUnit4's headless-mode guard; tests that require UI input may not work correctly in headless mode. To run tests for a specific directory, replace `res://src` with its path, for example `res://src/axe`.
 
 The bundled `runtest.cmd` and `runtest.sh` helpers may not work as expected in the current setup: they invoke `dotnet build --debug` and pass an invalid remote-debug port. Running the GdUnit4 runner directly avoids those wrapper issues.
 
 #### Latest verification
 
-The .NET build succeeded with one nullable-annotation warning from the bundled GdUnit4 API. The test run discovered 100 cases: 97 executed, 3 skipped, and 3 failed. All three failures are assertions in `src/apple/apple_3d.test.gd::test_collision_and_sleeping_state`, which expects the apple to sleep, freeze, and report floor contact after 180 frames. The remaining executed tests passed.
+The .NET build succeeded with one nullable-annotation warning from the bundled GdUnit4 API. The GdUnit4 report discovered 100 cases: 97 passed, 3 skipped, and 0 failed or errored. The Apple suite passed all 5 tests, including the collision/sleeping scenario. GdUnit4 returned warning exit code `101` because it reported orphan nodes (276 in the full run); Godot also logged resource leaks at shutdown. The full run used headless mode, so UI-input-dependent tests may not be fully validated.
 
 ## Building and Deploying
 
