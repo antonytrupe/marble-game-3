@@ -551,7 +551,8 @@ func _on_peer_connected(peer_id: int=1) -> void:
 		#if peer:
 		steam_id = get_steam_id(peer_id)
 		#debug("steam id: %s" % steam_id)
-		friend_name = Steam.getFriendPersonaName(steam_id)
+		if steam_id != 0:
+			friend_name = Steam.getFriendPersonaName(steam_id)
 	#debug("friend_name: %s" % friend_name)
 
 	var player_id: String
