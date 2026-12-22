@@ -323,6 +323,7 @@ func _spawn_warp_monument(center: Vector3) -> void:
 	var m: WarpMonument = WarpMonument.SCENE.instantiate()
 	#WARP_MONUMENT_SCENE.instantiate()
 	m.name = m.name + "%010d" % randi()
+	m.add_child(m.age)
 	#var chunk = chunks.get_chunk(center)
 	var y: float = randf_range(0, PI)
 	#print("y:", y) # Debug
@@ -339,9 +340,9 @@ func _spawn_acorns(count: int, center: Vector3) -> void:
 	for i: int in count:
 		var acorn: Acorn = Acorn.SCENE.instantiate()
 		acorn.name = acorn.name + "%010d" % randi()
+		world.flora.add_child(acorn)
 		acorn.global_position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(acorn.global_position)
-		world.flora.add_child(acorn)
 
 
 func _spawn_bushes(count: int, center: Vector3) -> void:
@@ -481,12 +482,12 @@ func _spawn_cants(count: int, p_position: Vector3) -> void:
 		b.freeze = false
 
 
-func _spawn_boards(p_position: Vector3, count: int) -> void:
+func _spawn_boards(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
 		var b: Board = Board.SCENE.instantiate()
 		b.name = b.name + "%010d" % randi()
-		b.position = _get_random_vector(2 + count, p_position)
+		b.position = _get_random_vector(2 + count, center)
 		#c.log_scale = p_scale
 
 		#c.ready.connect(c.load_post_ready.bind({}))

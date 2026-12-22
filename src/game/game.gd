@@ -15,30 +15,40 @@ func debug(...args: Array) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		print("game quit")
-		get_tree().quit()  # default behavior
+		_quit_tree(get_tree())
+
+
+func _quit_tree(tree: Object) -> void:
+	tree.call("quit")
 
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
-	if Steam.isSteamRunning():
+	_report_steam_status(Steam.isSteamRunning())
+
+	var build_number_path: String = "res://build_number.txt"  # The path to your file in the Godot project
+	_report_version("Build Version: ", read_text_file(build_number_path))
+
+	var commit_number_path: String = "res://commit_number.txt"  # The path to your file in the Godot project
+	_report_version("Commit Number: ", read_text_file(commit_number_path))
+
+	_handle_connect_lobby(OS.get_cmdline_args())
+
+
+func _report_steam_status(is_running: bool) -> void:
+	if is_running:
 		debug("steam is running")
 	else:
 		debug("steam is not running")
 
-	var build_number_path: String = "res://build_number.txt"  # The path to your file in the Godot project
-	var build_number: String = read_text_file(build_number_path)
 
-	if build_number != "":
-		debug("Build Version: " + build_number)
+func _report_version(label: String, version: String) -> void:
+	if version != "":
+		debug(label + version)
 
-	var commit_number_path: String = "res://commit_number.txt"  # The path to your file in the Godot project
-	var commit_number: String = read_text_file(commit_number_path)
 
-	if commit_number != "":
-		debug("Commit Number: " + commit_number)
-
-	var command_args: Array = OS.get_cmdline_args()
-	if (command_args.size() >= 2 && command_args[0] == '+connect_lobby'):
+func _handle_connect_lobby(command_args: Array) -> void:
+	if command_args.size() >= 2 and command_args[0] == "+connect_lobby":
 		var lobby_id: int = int(command_args[1])
 		client.join_lobby(lobby_id)
 		main_menu.visible = false

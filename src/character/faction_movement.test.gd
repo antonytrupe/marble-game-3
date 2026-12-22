@@ -2,7 +2,7 @@ class_name FactionMovementTest
 extends GdUnitTestSuite
 
 
-func create_character(faction_relation: float, position: Vector3, parent: Node = null) -> MarbleCharacter:
+func create_character(faction_relation: float, position: Vector3, parent: Node = null, authority: bool = true) -> MarbleCharacter:
 	var character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
 	if parent:
 		parent.add_child(character)
@@ -10,7 +10,8 @@ func create_character(faction_relation: float, position: Vector3, parent: Node =
 		add_child(character)
 	character.faction._init_default_relations("Crimson Covenant")
 	character.faction.set_relation("Crimson Covenant", faction_relation)
-	do_return(true).on(character).is_multiplayer_authority()
+	var local_peer_id: int = character.multiplayer.get_unique_id()
+	character.set_multiplayer_authority(local_peer_id if authority else local_peer_id + 1)
 	character.global_position = position
 	return character
 
@@ -30,6 +31,14 @@ func test_hostile_characters_repel_within_repel_range() -> void:
 
 	var force: Vector3 = FactionMovement.calculate_pair_force(character, other)
 	assert_float(force.x).is_equal_approx(-0.8, 0.0001)
+
+
+func test_hostile_characters_do_not_repel_beyond_repel_range() -> void:
+	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO)
+	var distance: float = FactionRelation.REPEL_RANGE + 1.0
+	var other: MarbleCharacter = create_character(-1.0, Vector3(distance, 0.0, 0.0))
+
+	assert_that(FactionMovement.calculate_pair_force(character, other)).is_equal(Vector3.ZERO)
 
 
 func test_separation_force_overrides_faction_relation() -> void:
@@ -55,6 +64,32 @@ func test_zero_force_brakes_horizontal_velocity_but_preserves_vertical_velocity(
 	FactionMovement.apply_force(character, Vector3.ZERO, 0.5)
 
 	assert_that(character.velocity).is_equal(Vector3(2.0, 3.0, -1.0))
+
+
+func assert_apply_skips(character: MarbleCharacter) -> void:
+	character.velocity = Vector3(4.0, 3.0, -2.0)
+	assert_bool(FactionMovement.can_move(character)).is_false()
+
+	FactionMovement.apply(character, 0.5)
+
+	assert_that(character.velocity).is_equal(Vector3(4.0, 3.0, -2.0))
+
+
+func test_apply_skips_non_authoritative_characters() -> void:
+	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO, null, false)
+	assert_apply_skips(character)
+
+
+func test_apply_skips_player_controlled_characters() -> void:
+	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO)
+	character.player_id = "Steam_123"
+	assert_apply_skips(character)
+
+
+func test_apply_skips_unaligned_characters() -> void:
+	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO)
+	character.faction = auto_free(Faction.new())
+	assert_apply_skips(character)
 
 
 func test_manager_uses_floor_for_negative_grid_positions() -> void:

@@ -68,7 +68,7 @@ func get_actions() -> Array:
 	var actions: Array = []
 	if get_parent().name == 'Terra':
 		actions.append('pick_up')
-	elif get_parent().is_class('MarbleCharacter'):
+	elif get_parent() is MarbleCharacter:
 		actions.append('knap')
 	return actions
 

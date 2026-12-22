@@ -407,3 +407,233 @@ func test_switch_command_cannot_take_over_another_players_character() -> void:
 	assert_str(player.current_character_id).is_equal(current_character.name)
 	assert_bool(player.characters.has(target_character.name)).is_false()
 	assert_str(target_character.player_id).is_equal("ENet_2")
+
+
+func test_load_object_replaces_existing_node_and_restores_scene_data() -> void:
+	var existing: Node = Node.new()
+	existing.name = "PersistedStone"
+	_world.terra.add_child(existing)
+	var expected_transform: Transform3D = Transform3D(Basis.IDENTITY, Vector3(3.0, 4.0, 5.0))
+
+	_server._load_object("PersistedStone", {
+		"name": "PersistedStone",
+		"parent": str(_world.terra.get_path()),
+		"scene_file_path": "res://src/stone/stone.tscn",
+		"transform": var_to_str(expected_transform),
+		"hardness": 75.0,
+	})
+
+	var loaded: Node = _world.terra.get_node("PersistedStone")
+	assert_bool(is_instance_valid(existing)).is_false()
+	assert_object(loaded).is_instanceof(Stone)
+	assert_that((loaded as Stone).transform).is_equal(expected_transform)
+	assert_float((loaded as Stone).hardness).is_equal(75.0)
+
+
+func test_load_object_ignores_invalid_metadata_and_resource_paths() -> void:
+	_server._load_object("Expected", {"name": "Other", "parent": str(_world.terra.get_path())})
+	_server._load_object("MissingParent", {
+		"name": "MissingParent",
+		"parent": "/root/Game/World/NoSuchParent",
+		"scene_file_path": "res://src/stone/stone.tscn",
+	})
+	_server._load_object("MissingScene", {
+		"name": "MissingScene",
+		"parent": str(_world.terra.get_path()),
+		"scene_file_path": "res://missing-scene.tscn",
+	})
+
+	assert_int(_world.terra.get_child_count()).is_equal(0)
+
+
+func test_clear_persisted_objects_removes_persist_group_children() -> void:
+	var entity: Node = Node.new()
+	entity.add_to_group("persist")
+	_world.terra.add_child(entity)
+
+	_server._clear_persisted_objects()
+
+	assert_bool(is_instance_valid(entity)).is_false()
+	assert_int(_world.terra.get_child_count()).is_equal(0)
+
+
+func test_signal_wiring_and_load_finished_make_world_visible() -> void:
+	_server._multiplayer_signals()
+	_server._persistance_signals()
+	_world.visible = false
+
+	Persistance.load_finished.emit()
+
+	assert_bool(_world.visible).is_true()
+	assert_bool(_server.multiplayer.peer_connected.is_connected(_server._on_peer_connected)).is_true()
+	assert_bool(_server.multiplayer.peer_disconnected.is_connected(_server._on_peer_disconnected)).is_true()
+
+
+func test_server_persistence_helpers_and_ui_methods() -> void:
+	var messages: Array[Array] = []
+	var listener: Callable = func(args: Array) -> void: messages.append(args)
+	Debug.debug.connect(listener)
+
+	var scene: PackedScene = _server._load_packed_scene("res://src/stone/stone.tscn")
+	var data: Dictionary = _server.get_data()
+	_server.load_pre_ready({})
+	_server.load_post_ready({})
+	_server.hide()
+	_server.debug("server", 3)
+	_server._notification(NOTIFICATION_TRANSLATION_CHANGED)
+
+	Debug.debug.disconnect(listener)
+	assert_bool(scene is PackedScene).is_true()
+	assert_str(data.name).is_equal("Server")
+	assert_str(data.parent).is_equal(str(_game.get_path()))
+	assert_bool(_server.ui.visible).is_false()
+	assert_that(messages).is_equal([["server", 3]])
+
+
+func test_player_identity_and_peer_helpers_handle_enet_and_missing_steam_peer() -> void:
+	_server.use_steam = false
+	assert_that(_server._get_player_identity(17)).is_equal({
+		"player_id": "ENet_17",
+		"display_name": "Player_17",
+	})
+
+	_server.use_steam = true
+	assert_that(_server._get_player_identity(23)).is_equal({
+		"player_id": "SteamPeer_23",
+		"display_name": "Player_23",
+	})
+	assert_int(_server.get_steam_id(23)).is_equal(0)
+	assert_int(_server.get_remote_sender_id()).is_equal(0)
+
+
+func test_failed_lobby_callback_records_lobby_without_creating_peer() -> void:
+	var peer_before: MultiplayerPeer = _server.multiplayer.multiplayer_peer
+	_server._on_lobby_created(-1, 7654321)
+
+	assert_int(_server.lobby_id).is_equal(7654321)
+	assert_object(_server.multiplayer.multiplayer_peer).is_same(peer_before)
+
+
+func _create_test_spawner() -> MarbleCharacter:
+	_server.world = _world
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "Spawner"
+	_world.characters.add_child(character)
+	return character
+
+
+func test_spawn_dispatch_routes_farm_and_tool_types_to_world_collections() -> void:
+	var character: MarbleCharacter = _create_test_spawner()
+	_server._spawn(character, [])
+	_server._spawn(character, ["spawn", "unknown"])
+	_server._spawn(character, ["spawn", "acorn", "invalid-count", "invalid-maturity"])
+	for spawn_type: String in ["acorns", "bushes", "axe", "log", "saw", "board", "apple", "stone"]:
+		_server._spawn(character, ["spawn", spawn_type, "1", "0.5"])
+
+	assert_int(_world.flora.get_child_count()).is_greater(0)
+	assert_int(_world.items.get_child_count()).is_greater(0)
+	assert_int(_world.terra.get_child_count()).is_greater(0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_spawn_dispatch_routes_fauna_and_special_types_to_world_collections() -> void:
+	var character: MarbleCharacter = _create_test_spawner()
+	for spawn_type: String in ["spring", "mob", "cant", "trinket", "fence"]:
+		_server._spawn(character, ["spawn", spawn_type, "1", "0.5"])
+
+	assert_int(_world.items.get_child_count()).is_greater(0)
+	assert_int(_world.terra.get_child_count()).is_greater(0)
+	assert_int(_world.fauna.get_child_count()).is_greater(0)
+	assert_int(_world.characters.get_child_count()).is_equal(1)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_spawn_dispatch_creates_characters() -> void:
+	var character: MarbleCharacter = _create_test_spawner()
+	_server._spawn(character, ["spawn", "character", "1", "0.5"])
+
+	assert_int(_world.characters.get_child_count()).is_equal(2)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_spawn_dispatch_routes_trees() -> void:
+	var character: MarbleCharacter = _create_test_spawner()
+	_server._spawn(character, ["spawn", "tree", "1", "0.5"])
+
+	assert_int(_world.flora.get_child_count()).is_equal(1)
+	assert_object(_world.flora.get_child(0)).is_instanceof(MarbleTree)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_spawn_dispatch_routes_warp_monuments() -> void:
+	var character: MarbleCharacter = _create_test_spawner()
+	_server._spawn(character, ["spawn", "monument"])
+
+	assert_int(_world.warp_monuments.get_child_count()).is_equal(1)
+	var monument: WarpMonument = _world.warp_monuments.get_child(0) as WarpMonument
+	assert_object(monument.age.get_parent()).is_same(monument)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_direct_spawn_helpers_create_and_configure_entities() -> void:
+	_server.world = _world
+	var transform: Transform3D = Transform3D(Basis.IDENTITY, Vector3(3.0, 4.0, 5.0))
+	var log: MarbleLog = _server.spawn_log(transform.origin, 0.5)
+	_server.spawn_stump(transform.origin, 0.6)
+	var cant: Cant = _server.spawn_cant(transform, 0.5)
+	var loose_cant: Cant = _server._spawn_cant(transform.origin)
+	_server._spawn_cants(1, transform.origin)
+	_server._spawn_boards(1, transform.origin)
+	var board: Board = _server.spawn_board(transform, 0.5)
+
+	assert_float(log.log_scale).is_equal(0.5)
+	assert_that(cant.transform).is_equal(transform)
+	assert_bool(cant.freeze).is_false()
+	assert_that(loose_cant.position).is_equal(transform.origin)
+	assert_bool(loose_cant.freeze).is_false()
+	assert_that(board.transform).is_equal(transform)
+	assert_bool(board.freeze).is_false()
+	assert_int(_world.flora.get_child_count()).is_greater_equal(6)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_get_random_vector_uses_ground_elevation_and_requested_radius() -> void:
+	_server.world = _world
+	do_return(7.5).on(_world).get_ground_y(any_float(), any_float())
+	var center: Vector3 = Vector3(10.0, 2.0, 20.0)
+	var point: Vector3 = _server._get_random_vector(0.0, center)
+
+	assert_float(point.x).is_equal(10.0)
+	assert_float(point.y).is_equal(7.5)
+	assert_float(point.z).is_equal(20.0)
+
+
+func test_tree_spawning_moves_candidates_away_from_existing_trees() -> void:
+	_server.world = _world
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "TreeSpawner"
+	_world.characters.add_child(character)
+	character.position = Vector3.ZERO
+	var existing_tree: MarbleTree = MarbleTree.SCENE.instantiate()
+	existing_tree.position = Vector3(0.0, 0.0, -4.0)
+	_world.flora.add_child(existing_tree)
+
+	_server._spawn_trees(1, character.position, 0.0, character)
+
+	assert_int(_world.flora.get_child_count()).is_equal(2)
+	var spawned_tree: MarbleTree = _world.flora.get_child(1) as MarbleTree
+	assert_float(spawned_tree.position.distance_to(existing_tree.position)).is_greater_equal(5.0)
+
+	_server._spawn_trees(2, character.position, 0.5)
+
+	assert_int(_world.flora.get_child_count()).is_equal(4)
+	await get_tree().physics_frame
+	await get_tree().physics_frame

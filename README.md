@@ -78,9 +78,11 @@ Use the direct command above for routine test runs. The bundled `runtest.cmd` an
 
 Coverage is opt-in so normal test runs stay fast. In the Godot editor, set up the matching coverage runner from **Project > Tools > GdUnit4 Coverage > Setup Coverage Runner**, then use **Project > Tools > GdUnit4 Coverage > Run Tests with Coverage**. The coverage run records GDScript line, function, and branch coverage and exports an LCOV report.
 
-#### Latest verification
+#### Test report and coverage output
 
-The latest direct headless GdUnit4 run discovered 239 cases across 48 suites: all 236 executed cases passed, 3 were skipped, and there were no failures or errors. GdUnit4 reported 2 orphan nodes and Godot reported resource leaks at shutdown (exit code `101`); UI-input-dependent tests may not be fully validated in headless mode.
+GdUnit4 writes its HTML test reports under `reports/report_<n>/` by default. There is one saved report in this working copy: `reports/report_1/index.html`, with its machine-readable JUnit results in the adjacent `results.xml`. That report contains 269 test cases across 48 suites, with 3 skipped, no failures, and no orphan nodes. The `reports/` directory is ignored by Git, so this local report is not included in a clone.
+
+These HTML reports summarize test results; they do not contain code coverage. Coverage is collected by the editor coverage runner above and exported as LCOV to `user://coverage/coverage.lcov`. In this checkout, that file is in Godot's per-project user-data directory (`%APPDATA%\Godot\app_userdata\Marble Game 3\coverage\coverage.lcov` on Windows), outside the project tree and not included in a clone.
 
 ## Building and Deploying
 
