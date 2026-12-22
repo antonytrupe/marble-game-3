@@ -10,16 +10,30 @@ cd "$SCRIPT_DIR" || exit
 # Global settings
 # scoop install godot-mono
 # scoop update godot-mono
+REQUIRED_GODOT_VERSION=4.8
 STEAMCMD_BIN=
 
+get_godot_version() {
+    "$1" --version 2>/dev/null | head -n 1
+}
+
+is_supported_godot_version() {
+    local version=$1
+    [[ "$version" == "$REQUIRED_GODOT_VERSION" || "$version" == "$REQUIRED_GODOT_VERSION".* ]]
+}
+
 find_godot_on_path() {
-    local candidate resolved
+    local candidate resolved version
 
     for candidate in godot-mono godot4-mono godot godot4 godot-mono.exe godot4-mono.exe godot.exe godot4.exe; do
         resolved=$(command -v "$candidate" 2>/dev/null || true)
         if [ -n "$resolved" ] && [ -f "$resolved" ] && [ -x "$resolved" ]; then
-            printf '%s\n' "$resolved"
-            return 0
+            version=$(get_godot_version "$resolved")
+            if is_supported_godot_version "$version"; then
+                printf '%s\n' "$resolved"
+                return 0
+            fi
+            echo "⚠️ Ignoring Godot ${version:-with unknown version} at $resolved; build requires Godot $REQUIRED_GODOT_VERSION." >&2
         fi
     done
 
@@ -27,7 +41,7 @@ find_godot_on_path() {
 }
 
 resolve_godot_binary() {
-    local candidate resolved
+    local candidate resolved version
 
     if [ -n "${GODOT_BIN:-}" ]; then
         candidate=$GODOT_BIN
@@ -45,18 +59,22 @@ resolve_godot_binary() {
         fi
 
         if [ -z "$resolved" ] || [ ! -f "$resolved" ] || [ ! -x "$resolved" ]; then
-            echo "⚠️ GODOT_BIN is not a usable executable: $candidate; searching PATH." >&2
+            echo "⚠️ GODOT_BIN is not a usable executable: $candidate; searching PATH for Godot $REQUIRED_GODOT_VERSION." >&2
             resolved=$(find_godot_on_path || true)
-            if [ -z "$resolved" ]; then
-                echo "❌ Godot executable not found. Set GODOT_BIN to a valid executable or add Godot to PATH." >&2
-                return 1
-            fi
+        elif version=$(get_godot_version "$resolved") && ! is_supported_godot_version "$version"; then
+            echo "⚠️ GODOT_BIN is not Godot $REQUIRED_GODOT_VERSION (found ${version:-unknown}): $candidate; searching PATH." >&2
+            resolved=$(find_godot_on_path || true)
+        fi
+
+        if [ -z "$resolved" ]; then
+            echo "❌ Godot $REQUIRED_GODOT_VERSION executable not found. Set GODOT_BIN to a compatible executable or add it to PATH." >&2
+            return 1
         fi
     else
         resolved=$(find_godot_on_path || true)
 
         if [ -z "$resolved" ]; then
-            echo "❌ Godot executable not found. Set GODOT_BIN or add Godot to PATH." >&2
+            echo "❌ Godot $REQUIRED_GODOT_VERSION executable not found. Set GODOT_BIN or add it to PATH." >&2
             return 1
         fi
     fi

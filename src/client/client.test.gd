@@ -342,6 +342,17 @@ func test_set_current_character_restores_camera_and_emits_update_signal() -> voi
 	assert_that(updated).is_equal([character])
 
 
+func test_set_current_character_uses_default_camera_position_without_saved_settings() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "NewCharacter"
+	client.world.characters.add_child(character)
+	client._client_settings.clear()
+
+	client.set_current_character(character.name)
+
+	assert_that(character.camera.position).is_equal(Vector3(0, 0, 4))
+
+
 func test_set_current_character_waits_for_character_to_spawn() -> void:
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "DelayedCharacter"

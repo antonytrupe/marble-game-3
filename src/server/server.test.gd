@@ -564,11 +564,12 @@ func test_steam_host_gets_character_before_lobby_callback() -> void:
 	assert_object(_world.characters.get_node(player.current_character_id)).is_same(character)
 
 
-func test_failed_lobby_callback_records_lobby_without_creating_peer() -> void:
+func test_failed_lobby_callback_does_not_record_lobby_or_create_peer() -> void:
 	var peer_before: MultiplayerPeer = _server.multiplayer.multiplayer_peer
+	_server.lobby_id = 1234567
 	_server._on_lobby_created(-1, 7654321)
 
-	assert_int(_server.lobby_id).is_equal(7654321)
+	assert_int(_server.lobby_id).is_equal(0)
 	assert_object(_server.multiplayer.multiplayer_peer).is_same(peer_before)
 
 

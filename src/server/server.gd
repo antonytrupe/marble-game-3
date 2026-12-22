@@ -144,26 +144,30 @@ func debug(...args: Array) -> void:
 
 @warning_ignore("shadowed_variable")
 func _on_lobby_created(result: int, lobby_id: int) -> void:
+	if result != Steam.RESULT_OK:
+		self.lobby_id = 0
+		debug("Failed to create Steam lobby. Result: ", result)
+		return
+
 	self.lobby_id = lobby_id
-	if result == Steam.RESULT_OK:
-		var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
-		peer.host_with_lobby(lobby_id)
+	var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
+	peer.host_with_lobby(lobby_id)
 
-		multiplayer.multiplayer_peer = peer
-		# Set the lobby ID
-		#debug("Created a lobby: %s" % lobby_id)
+	multiplayer.multiplayer_peer = peer
+	# Set the lobby ID
+	#debug("Created a lobby: %s" % lobby_id)
 
-		# Set this lobby as joinable, just in case, though this should be done by default
-		Steam.setLobbyJoinable(lobby_id, true)
+	# Set this lobby as joinable, just in case, though this should be done by default
+	Steam.setLobbyJoinable(lobby_id, true)
 
-		# Allow P2P connections to fallback to being relayed through Steam if needed
-		var set_relay: bool = Steam.allowP2PPacketRelay(true)
-		print("Allowing Steam to be relay backup: %s" % set_relay)
+	# Allow P2P connections to fallback to being relayed through Steam if needed
+	var set_relay: bool = Steam.allowP2PPacketRelay(true)
+	print("Allowing Steam to be relay backup: %s" % set_relay)
 
-		Steam.setRichPresence("connect", str(lobby_id))
+	Steam.setRichPresence("connect", str(lobby_id))
 
-		#set up the host player
-		_on_peer_connected(multiplayer.get_unique_id())
+	#set up the host player
+	_on_peer_connected(multiplayer.get_unique_id())
 
 
 func _prepare_steam_host() -> void:

@@ -66,12 +66,14 @@ func _on_show_friends_button_pressed() -> void:
 	var friends: Array = get_friends_in_game()
 	# clear the join buttons
 	for child: Node in join_friends_container.get_children():
+		join_friends_container.remove_child(child)
 		child.queue_free()
 
 	var has_joinable_friends := false
 
 	for friend: Dictionary in friends:
-		if friend.lobby_id == 0:
+		var lobby_id: Variant = friend.get("lobby_id", 0)
+		if typeof(lobby_id) != TYPE_INT or lobby_id <= 0:
 			continue
 		# 1. Create the button instance
 		var my_button: Button = Button.new()
@@ -91,7 +93,13 @@ func _on_show_friends_button_pressed() -> void:
 		join_friends_container.add_child(my_button)
 		has_joinable_friends = true
 
-	friends_scroll.visible = has_joinable_friends
+	if not has_joinable_friends:
+		var empty_label: Label = Label.new()
+		empty_label.text = "No friends are currently joinable."
+		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		join_friends_container.add_child(empty_label)
+
+	friends_scroll.visible = true
 
 
 func _on_join_friend_button_pressed(friend: Dictionary) -> void:

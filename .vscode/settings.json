@@ -1,5 +1,5 @@
 {
-    "godotTools.editorPath.godot4": "c:\\Program Files\\Godot\\Godot_v4.7.1-stable_mono_win64\\Godot_v4.7.1-stable_mono_win64.exe",
+    "godotTools.editorPath.godot4": "c:\\Users\\anton\\scoop\\shims\\godot-mono.exe",
     "terminal.integrated.windowsEnableConpty": false,
     "terminal.integrated.profiles.windows": {
         "Git Bash": {

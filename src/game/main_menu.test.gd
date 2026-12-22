@@ -90,7 +90,7 @@ func test_show_friends_builds_buttons_only_for_joinable_lobbies() -> void:
 	verify(context.client).join_lobby(1234)
 
 
-func test_show_friends_hides_scroll_when_no_lobbies_are_joinable() -> void:
+func test_show_friends_displays_empty_state_when_no_lobbies_are_joinable() -> void:
 	var context: Dictionary = _create_menu()
 	var main_menu: MainMenuWithFriends = context.menu
 	var friends_container: VBoxContainer = context.join_friends_container
@@ -101,8 +101,26 @@ func test_show_friends_hides_scroll_when_no_lobbies_are_joinable() -> void:
 
 	main_menu._on_show_friends_button_pressed()
 
-	assert_bool(friends_scroll.visible).is_false()
+	assert_bool(friends_scroll.visible).is_true()
 	assert_bool(old_button.is_queued_for_deletion()).is_true()
+	assert_int(friends_container.get_child_count()).is_equal(1)
+	assert_bool(friends_container.get_child(0) is Label).is_true()
+	assert_str((friends_container.get_child(0) as Label).text).is_equal("No friends are currently joinable.")
+
+
+func test_show_friends_displays_empty_state_when_friend_has_no_visible_lobby() -> void:
+	var context: Dictionary = _create_menu()
+	var main_menu: MainMenuWithFriends = context.menu
+	var friends_container: VBoxContainer = context.join_friends_container
+	var friends_scroll: ScrollContainer = context.friends_scroll
+	main_menu.friends = [{"name": "Alice", "lobby_id": "No valid lobby"}]
+
+	main_menu._on_show_friends_button_pressed()
+
+	assert_bool(friends_scroll.visible).is_true()
+	assert_int(friends_container.get_child_count()).is_equal(1)
+	assert_bool(friends_container.get_child(0) is Label).is_true()
+	assert_str((friends_container.get_child(0) as Label).text).is_equal("No friends are currently joinable.")
 
 
 func test_load_game_button_forwards_debug_message() -> void:

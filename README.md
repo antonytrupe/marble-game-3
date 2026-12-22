@@ -90,7 +90,7 @@ These HTML reports summarize test results; they do not contain code coverage. Co
 
 ## Building and Deploying
 
-The repository includes a manually run build script, `build/build.sh`; there is no configured CI workflow. Run it from the project root in Git Bash (or another Bash environment). It uses a valid `GODOT_BIN` environment variable if set, or searches `PATH` for a Godot executable. If `GODOT_BIN` points to a missing or non-executable path, the script warns and falls back to `PATH`; clear stale overrides with `unset GODOT_BIN` if needed. Set `GODOT_BIN` explicitly if `PATH` contains an older Godot version.
+The repository includes a manually run build script, `build/build.sh`; there is no configured CI workflow. Run it from the project root in Git Bash (or another Bash environment). It requires Godot 4.8, using a compatible `GODOT_BIN` environment variable if set or searching `PATH` for a Godot 4.8 executable. Older versions are skipped; if no compatible executable is found, the script stops before running tests or exports. Clear stale overrides with `unset GODOT_BIN` or set `GODOT_BIN` explicitly to the Godot 4.8 executable.
 
 ```bash
 cd /path/to/marble-game-3
