@@ -103,6 +103,8 @@ The script runs the GdUnit4 tests first; a test failure stops the build. After t
 - Linux: `build/godot/exports/linux-x64/marblegame.x86_64`
 - macOS: `build/godot/exports/macOS/marblegame.app`
 
+Tests run before export, but the desktop presets exclude `.test.gd` suites and their UID sidecars, `src/test_*` fixtures, the GdUnit4/coverage and unused tile-instances addons, test reports, previous build outputs, and unreferenced marketing artwork from game packages.
+
 The macOS export is unsigned and not notarized; sign and notarize it on macOS before public distribution.
 
 These export files are ignored by Git. To publish to Steam as well, set `STEAMCMD` in the same Git Bash session to the SteamCMD executable and run the script:
