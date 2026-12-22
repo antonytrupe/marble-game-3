@@ -342,6 +342,24 @@ func test_set_current_character_restores_camera_and_emits_update_signal() -> voi
 	assert_that(updated).is_equal([character])
 
 
+func test_set_current_character_waits_for_character_to_spawn() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "DelayedCharacter"
+	var updated: Array[MarbleCharacter] = []
+	var listener: Callable = func(selected: MarbleCharacter) -> void: updated.append(selected)
+	client.current_character_updated.connect(listener)
+
+	client.set_current_character(character.name)
+	assert_that(client.current_character).is_null()
+	client.world.characters.add_child(character)
+	await get_tree().process_frame
+
+	client.current_character_updated.disconnect(listener)
+	assert_that(client.current_character).is_same(character)
+	assert_bool(character.camera.current).is_true()
+	assert_that(updated).is_equal([character])
+
+
 func test_steam_signals_connect_lobby_joined_handler() -> void:
 	var was_connected: bool = Steam.lobby_joined.is_connected(client._on_lobby_joined)
 	client._steam_signals()

@@ -265,7 +265,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func set_current_character(character_id: String) -> void:
 	#debug('set_current_character:', character_id)
 	_save_client_settings()
-	current_character = world.characters.get_node(character_id)
+	current_character = world.characters.get_node_or_null(character_id) as MarbleCharacter
+	while not current_character:
+		await world.characters.child_entered_tree
+		current_character = world.characters.get_node_or_null(character_id) as MarbleCharacter
+	if not current_character.is_node_ready():
+		await current_character.ready
 	current_character.camera.current = true
 	_restore_camera_state(_client_settings, current_character)
 	current_character_updated.emit(current_character)

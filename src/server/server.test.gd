@@ -129,6 +129,32 @@ func test_create_character_assigns_multiplayer_authority() -> void:
 
 # --- Tests for Steam/ENet networking changes ---
 
+func test_new_server_host_gets_and_selects_a_character() -> void:
+	get_tree().root.remove_child(_game)
+	_game.free()
+	var game_scene: PackedScene = load("res://src/game/game.tscn") as PackedScene
+	_game = game_scene.instantiate()
+	get_tree().root.add_child(_game)
+	await get_tree().process_frame
+
+	var server: Server = _game.get_node("Server") as Server
+	var world: World = _game.get_node("World") as World
+	var client: Client = _game.get_node("Client") as Client
+	server.use_steam = false
+
+	assert_int(server.process_thread_group).is_equal(Node.PROCESS_THREAD_GROUP_MAIN_THREAD)
+	server._load_finished()
+	server._on_peer_connected(1)
+
+	var player: Player = server.connected_players.get(1) as Player
+	assert_object(player).is_not_null()
+	var character: MarbleCharacter = world.characters.get_node_or_null(player.current_character_id) as MarbleCharacter
+	assert_object(character).is_not_null()
+	assert_int(world.characters.get_child_count()).is_equal(1)
+	assert_bool(world.visible).is_true()
+	assert_object(client.current_character).is_same(character)
+
+
 func test_use_steam_defaults_to_true() -> void:
 	var server: Server = auto_free(Server.new())
 	assert_bool(server.use_steam).is_true()
@@ -504,6 +530,38 @@ func test_player_identity_and_peer_helpers_handle_enet_and_missing_steam_peer() 
 	})
 	assert_int(_server.get_steam_id(23)).is_equal(0)
 	assert_int(_server.get_remote_sender_id()).is_equal(0)
+
+
+func test_steam_host_identity_uses_local_id_before_peer_is_created() -> void:
+	_server.use_steam = true
+	do_return(0).on(_server).get_steam_id(any_int())
+	do_return(123).on(_server)._get_local_steam_id()
+
+	assert_that(_server._get_player_identity(1)).is_equal({
+		"player_id": "Steam_123",
+		"display_name": "Player_1",
+	})
+
+
+func test_steam_host_gets_character_before_lobby_callback() -> void:
+	_server.use_steam = true
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	do_return(0).on(_server).get_steam_id(any_int())
+	do_return(123).on(_server)._get_local_steam_id()
+
+	_server._prepare_steam_host()
+
+	var player: Player = _server.players.get_node("Steam_123") as Player
+	var character: MarbleCharacter = _world.characters.get_node_or_null(player.current_character_id) as MarbleCharacter
+	assert_object(character).is_not_null()
+	assert_object((_game.get_node("Client") as Client).current_character).is_same(character)
+
+	do_return(123).on(_server).get_steam_id(any_int())
+	_server._on_peer_connected(1)
+
+	assert_int(_world.characters.get_child_count()).is_equal(1)
+	assert_object(_server.connected_players.get(1)).is_same(player)
+	assert_object(_world.characters.get_node(player.current_character_id)).is_same(character)
 
 
 func test_failed_lobby_callback_records_lobby_without_creating_peer() -> void:

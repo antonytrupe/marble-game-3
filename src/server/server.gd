@@ -166,6 +166,10 @@ func _on_lobby_created(result: int, lobby_id: int) -> void:
 		_on_peer_connected(multiplayer.get_unique_id())
 
 
+func _prepare_steam_host() -> void:
+	_on_peer_connected(1)
+
+
 func start() -> void:
 	use_steam = Steam.isSteamRunning()
 	_multiplayer_signals()
@@ -179,6 +183,7 @@ func start() -> void:
 	get_viewport().get_window().title += " - " + "SERVER"
 
 	if use_steam:
+		_prepare_steam_host()
 		var lobby_members_max: int = 4
 		#fires _on_lobby_created
 		Steam.createLobby(Steam.LobbyType.LOBBY_TYPE_PUBLIC, lobby_members_max)
@@ -602,12 +607,18 @@ func get_steam_id(peer_id: int) -> int:
 	return peer.get_steam_id_for_peer_id(peer_id)
 
 
+func _get_local_steam_id() -> int:
+	return Steam.getSteamID()
+
+
 ## Steam IDs survive peer reassignment; ENet peer IDs are only session-scoped identities.
 func _get_player_identity(peer_id: int) -> Dictionary:
 	var player_id: String
 	var display_name: String = "Player_%s" % peer_id
 	if use_steam:
 		var steam_id: int = get_steam_id(peer_id)
+		if steam_id == 0 and peer_id == 1:
+			steam_id = _get_local_steam_id()
 		if steam_id == 0:
 			player_id = "SteamPeer_%s" % peer_id
 		else:
