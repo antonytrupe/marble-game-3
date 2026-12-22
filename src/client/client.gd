@@ -4,7 +4,6 @@ extends Control
 signal current_character_updated(character: MarbleCharacter)
 
 const CLIENT_SETTINGS_PATH: String = "user://client_settings.cfg"
-const LEGACY_CAMERA_SETTINGS_PATH: String = "user://camera_settings.cfg"
 const CAMERA_SETTINGS_SECTION_PREFIX: String = "camera."
 
 @onready var server: Server = $/root/Game/Server
@@ -41,10 +40,6 @@ func _ready() -> void:
 	_settings_save_timer.wait_time = 0.5
 	_settings_save_timer.timeout.connect(_save_client_settings)
 	add_child(_settings_save_timer)
-	var legacy_camera_settings: ConfigFile = ConfigFile.new()
-	if legacy_camera_settings.load(LEGACY_CAMERA_SETTINGS_PATH) == OK:
-		_settings_dirty = _migrate_legacy_camera_settings(_client_settings, legacy_camera_settings)
-		_save_client_settings()
 
 
 func _notification(what: int) -> void:
@@ -305,17 +300,6 @@ func _restore_camera_state(settings: ConfigFile, character: MarbleCharacter) -> 
 		var camera_transform: Variant = settings.get_value(section, "camera_transform")
 		if camera_transform is Transform3D:
 			character.camera.transform = camera_transform
-
-
-func _migrate_legacy_camera_settings(settings: ConfigFile, legacy_settings: ConfigFile) -> bool:
-	var migrated: bool = false
-	for legacy_section: String in legacy_settings.get_sections():
-		var section: String = CAMERA_SETTINGS_SECTION_PREFIX + legacy_section
-		for key: String in ["camera_pivot_transform", "camera_transform"]:
-			if legacy_settings.has_section_key(legacy_section, key) and not settings.has_section_key(section, key):
-				settings.set_value(section, key, legacy_settings.get_value(legacy_section, key))
-				migrated = true
-	return migrated
 
 
 func _queue_settings_save() -> void:

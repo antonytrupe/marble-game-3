@@ -111,25 +111,6 @@ func test_camera_state_is_saved_and_restored_per_character() -> void:
 	assert_str(client.get_client_setting("general", "language")).is_equal("en")
 
 
-func test_legacy_camera_settings_migrate_without_overwriting_current_settings() -> void:
-	var settings: ConfigFile = ConfigFile.new()
-	var legacy_settings: ConfigFile = ConfigFile.new()
-	var expected_pivot: Transform3D = Transform3D(Basis.from_euler(Vector3(0.4, 0.7, 0.0)), Vector3(1, 2, 3))
-	var expected_camera: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.5, 0.25, 4))
-	settings.set_value("general", "language", "en")
-	settings.set_value("camera.FirstCharacter", "camera_transform", Transform3D.IDENTITY)
-	legacy_settings.set_value("FirstCharacter", "camera_pivot_transform", expected_pivot)
-	legacy_settings.set_value("FirstCharacter", "camera_transform", expected_camera)
-
-	var migrated: bool = client._migrate_legacy_camera_settings(settings, legacy_settings)
-	client._restore_camera_state(settings, first_character)
-
-	assert_that(migrated).is_true()
-	assert_that(first_character.camera_pivot.transform).is_equal(expected_pivot)
-	assert_that(first_character.camera.transform).is_equal(Transform3D.IDENTITY)
-	assert_str(settings.get_value("general", "language")).is_equal("en")
-
-
 func test_queue_settings_save_stores_camera_state_and_starts_timer() -> void:
 	var timer: Timer = auto_free(Timer.new())
 	add_child(timer)
@@ -428,17 +409,6 @@ func test_restore_camera_state_leaves_transforms_unchanged_when_keys_are_missing
 
 	assert_that(first_character.camera_pivot.transform).is_equal(original_pivot)
 	assert_that(first_character.camera.transform).is_equal(original_camera)
-
-
-func test_migrate_legacy_camera_settings_reports_no_changes_when_values_are_already_present() -> void:
-	var settings: ConfigFile = ConfigFile.new()
-	var legacy_settings: ConfigFile = ConfigFile.new()
-	settings.set_value("camera.FirstCharacter", "camera_pivot_transform", Transform3D.IDENTITY)
-	settings.set_value("camera.FirstCharacter", "camera_transform", Transform3D.IDENTITY)
-	legacy_settings.set_value("FirstCharacter", "camera_pivot_transform", Transform3D.IDENTITY)
-	legacy_settings.set_value("FirstCharacter", "camera_transform", Transform3D.IDENTITY)
-
-	assert_bool(client._migrate_legacy_camera_settings(settings, legacy_settings)).is_false()
 
 
 func test_marking_settings_dirty_starts_timer_when_available() -> void:

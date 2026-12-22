@@ -66,30 +66,36 @@ func test_zero_force_brakes_horizontal_velocity_but_preserves_vertical_velocity(
 	assert_that(character.velocity).is_equal(Vector3(2.0, 3.0, -1.0))
 
 
-func assert_apply_skips(character: MarbleCharacter) -> void:
-	character.velocity = Vector3(4.0, 3.0, -2.0)
-	assert_bool(FactionMovement.can_move(character)).is_false()
+func assert_manager_excludes(character: MarbleCharacter) -> void:
+	var world: World = auto_free(World.new())
+	world.characters = character.get_parent() as Node3D
+	var manager: FactionMovementManager = auto_free(FactionMovementManager.new())
+	manager.world = world
+	manager._rebuild_forces()
 
-	FactionMovement.apply(character, 0.5)
-
-	assert_that(character.velocity).is_equal(Vector3(4.0, 3.0, -2.0))
-
-
-func test_apply_skips_non_authoritative_characters() -> void:
-	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO, null, false)
-	assert_apply_skips(character)
+	assert_bool(manager._forces.has(character)).is_false()
 
 
-func test_apply_skips_player_controlled_characters() -> void:
-	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO)
+func test_manager_ignores_non_authoritative_characters() -> void:
+	var characters: Node3D = auto_free(Node3D.new())
+	add_child(characters)
+	assert_manager_excludes(create_character(1.0, Vector3.ZERO, characters, false))
+
+
+func test_manager_ignores_player_controlled_characters() -> void:
+	var characters: Node3D = auto_free(Node3D.new())
+	add_child(characters)
+	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO, characters)
 	character.player_id = "Steam_123"
-	assert_apply_skips(character)
+	assert_manager_excludes(character)
 
 
-func test_apply_skips_unaligned_characters() -> void:
-	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO)
+func test_manager_ignores_unaligned_characters() -> void:
+	var characters: Node3D = auto_free(Node3D.new())
+	add_child(characters)
+	var character: MarbleCharacter = create_character(1.0, Vector3.ZERO, characters)
 	character.faction = auto_free(Faction.new())
-	assert_apply_skips(character)
+	assert_manager_excludes(character)
 
 
 func test_manager_uses_floor_for_negative_grid_positions() -> void:

@@ -7,7 +7,6 @@ static func encode_data(value: Variant) -> String:
 	if typeof(value) != TYPE_DICTIONARY:
 		return ""
 	var data: Dictionary = value.duplicate(true)
-	data.erase("schema_version")
 	if not _is_valid_payload(data):
 		return ""
 	var normalized: Dictionary = _normalize_value(data) as Dictionary
@@ -18,22 +17,16 @@ static func decode_data(serialized: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(serialized)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
-	var data: Dictionary
-	if parsed.has("version") or parsed.has("data"):
-		var version: Variant = parsed.get("version")
-		if typeof(version) not in [TYPE_INT, TYPE_FLOAT] or version != CURRENT_VERSION:
-			return {}
-		if typeof(parsed.get("data")) != TYPE_DICTIONARY:
-			return {}
-		data = parsed.data.duplicate(true)
-	else:
-		# Existing saves contain a flat dictionary and are treated as schema version 0.
-		data = parsed.duplicate(true)
+	if not parsed.has("version") or not parsed.has("data"):
+		return {}
+	if typeof(parsed.version) not in [TYPE_INT, TYPE_FLOAT] or parsed.version != CURRENT_VERSION:
+		return {}
+	if typeof(parsed.data) != TYPE_DICTIONARY:
+		return {}
+	var data: Dictionary = parsed.data.duplicate(true)
 	if not _is_valid_payload(data):
 		return {}
-	var normalized: Dictionary = _normalize_value(data) as Dictionary
-	normalized["schema_version"] = CURRENT_VERSION
-	return normalized
+	return _normalize_value(data) as Dictionary
 
 
 static func get_entity_key(data: Dictionary) -> String:

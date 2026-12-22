@@ -117,8 +117,15 @@ func test_serializer_rejects_unsupported_and_unknown_data_versions() -> void:
 		"scene_file_path": "res://src/log/log.tscn",
 		"unsupported": auto_free(Node.new()),
 	}
+	var flat_data: Dictionary = {
+		"name": "OldLog",
+		"parent": "/root/Game/World/Items",
+		"scene_file_path": "res://src/log/log.tscn",
+		"transform": var_to_str(Transform3D.IDENTITY),
+	}
 	assert_str(SERIALIZER.encode_data(malformed)).is_empty()
 	assert_that(SERIALIZER.decode_data('{"version":99,"data":{}}')).is_empty()
+	assert_that(SERIALIZER.decode_data(JSON.stringify(flat_data))).is_empty()
 
 
 func test_load_all_entities_emits_each_stored_object() -> void:
@@ -136,7 +143,7 @@ func test_load_all_entities_emits_each_stored_object() -> void:
 	assert_int(loaded.size()).is_equal(1)
 	assert_str(loaded[0].name).is_equal("LoadedAcorn")
 	assert_str(loaded[0].data.transform).is_equal(var_to_str(acorn.transform))
-	assert_int(loaded[0].data.schema_version).is_equal(1)
+	assert_bool(loaded[0].data.has("schema_version")).is_false()
 
 
 func test_delete_signal_removes_saved_object() -> void:
@@ -184,22 +191,22 @@ func test_new_game_clears_saved_entities_and_emits_finished() -> void:
 	assert_that(finished).has_size(1)
 
 
-func test_legacy_flat_row_is_migrated_to_the_shared_table() -> void:
+func test_legacy_table_is_not_imported_into_the_current_entity_table() -> void:
 	assert_bool(db.query("CREATE TABLE LegacyLog (name TEXT PRIMARY KEY, data TEXT NOT NULL);")).is_true()
-	var legacy_data: Dictionary = {
-		"name": "OldLog",
-		"parent": "/root/Game/World/Items",
-		"scene_file_path": "res://src/log/log.tscn",
-		"transform": var_to_str(Transform3D.IDENTITY),
-		"log_scale": 0.5,
-	}
 	assert_bool(db.query_with_bindings(
 			"INSERT INTO LegacyLog (name, data) VALUES (?, ?);",
-			["OldLog", JSON.stringify(legacy_data)]
+			[
+				"OldLog",
+				JSON.stringify({
+					"name": "OldLog",
+					"parent": "/root/Game/World/Items",
+					"scene_file_path": "res://src/log/log.tscn",
+					"transform": var_to_str(Transform3D.IDENTITY),
+				})
+			]
 	)).is_true()
 	assert_bool(db.query("PRAGMA user_version = 0;")).is_true()
+	assert_bool(persistance.call("_init_db")).is_true()
 
-	assert_bool(persistance.call("_migrate_legacy_tables")).is_true()
 	var rows: Array = db.select_rows("entities", "", ["entity_key", "data"])
-	assert_int(rows.size()).is_equal(1)
-	assert_str(rows[0].entity_key).is_equal("/root/Game/World/Items/OldLog")
+	assert_that(rows).is_empty()

@@ -369,25 +369,6 @@ func test_set_relation_clamps_value() -> void:
 	assert_float(instance.faction.get_relation("Azure Alliance")).is_equal(-1.0)
 
 
-func test_custom_relation_affects_movement(_do_skip :bool= true) -> void:
-	instance.player_id = ""
-	#var faction:FactionStatic.Type = FactionStatic.Type.RED
-	instance.faction._init_default_relations("Crimson Covenant")
-	# Make RED friendly toward BLUE
-	instance.faction.set_relation("Azure Alliance", 0.8)
-	instance.global_position = Vector3.ZERO
-
-	var other: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
-	other.player_id = ""
-	add_child(other)
-	other.faction = auto_free(Faction.new("Crimson Covenant"))
-	other.global_position = Vector3(10, 0, 0)
-
-	instance._apply_faction_movement(1.0)
-	# Should attract (positive x) since relation is friendly
-	assert_that(instance.velocity.x).is_greater(0.0)
-
-
 func test_player_controlled_skips_faction_movement() -> void:
 	instance.player_id = "Steam_123"
 	assert_that(instance.is_player_controlled()).is_true()
@@ -396,57 +377,6 @@ func test_player_controlled_skips_faction_movement() -> void:
 func test_npc_is_not_player_controlled() -> void:
 	instance.player_id = ""
 	assert_that(instance.is_player_controlled()).is_false()
-
-
-func test_faction_movement_attracts_same_faction(_do_skip :bool= true) -> void:
-	instance.player_id = ""
-	var faction: String = "Crimson Covenant"
-	instance.faction._init_default_relations(faction)
-	instance.global_position = Vector3.ZERO
-
-	var ally: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
-	ally.player_id = ""
-	add_child(ally)
-	ally.faction = auto_free(Faction.new("Crimson Covenant"))
-	ally.global_position = Vector3(10, 0, 0)
-
-	instance._apply_faction_movement(1.0)
-	# velocity should have positive x component (toward ally)
-	assert_that(instance.velocity.x > 0).is_true()
-
-
-func test_faction_movement_repels_other_faction(_do_skip :bool= true) -> void:
-	instance.player_id = ""
-	var faction: String = "Crimson Covenant"
-	instance.faction._init_default_relations(faction)
-	instance.global_position = Vector3.ZERO
-
-	var enemy: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
-	enemy.player_id = ""
-	add_child(enemy)
-	enemy.faction = auto_free(Faction.new("Azure Alliance"))
-	enemy.global_position = Vector3(10, 0, 0)
-
-	instance._apply_faction_movement(1.0)
-	# velocity should have negative x component (away from enemy)
-	assert_that(instance.velocity.x < 0).is_true()
-
-
-func test_separation_repels_same_faction_when_too_close() -> void:
-	instance.player_id = ""
-	var faction: String = "Crimson Covenant"
-	instance.faction._init_default_relations(faction)
-	instance.global_position = Vector3.ZERO
-
-	var ally: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
-	ally.player_id = ""
-	add_child(ally)
-	ally.faction = auto_free(Faction.new("Crimson Covenant"))
-	ally.global_position = Vector3(1, 0, 0)  # within SEPARATION_DISTANCE
-
-	instance._apply_faction_movement(1.0)
-	# velocity should have negative x component (pushed away despite same faction)
-	assert_that(instance.velocity.x < 0).is_true()
 
 
 func test_faction_manager_applies_a_pair_force_to_both_npcs() -> void:

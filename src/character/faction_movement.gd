@@ -57,16 +57,3 @@ static func apply_force(character: MarbleCharacter, force: Vector3, delta: float
 		var brake: float = clampf(SMOOTHING_FACTOR * delta * character.warp_speed, 0.0, 1.0)
 		character.velocity.x = lerpf(character.velocity.x, 0.0, brake)
 		character.velocity.z = lerpf(character.velocity.z, 0.0, brake)
-
-
-## Compatibility helper for isolated character tests. Runtime steering is owned
-## by FactionMovementManager, which spatially partitions characters first.
-static func apply(character: MarbleCharacter, delta: float) -> void:
-	if not can_move(character):
-		return
-
-	var force: Vector3 = Vector3.ZERO
-	for other: MarbleCharacter in character.get_tree().get_nodes_in_group("character"):
-		if other != character and can_influence(other):
-			force += calculate_pair_force(character, other)
-	apply_force(character, force, delta)

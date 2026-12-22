@@ -696,10 +696,6 @@ func is_player_controlled() -> bool:
 	return player_id != "" and player_id != null
 
 
-func _apply_faction_movement(delta: float) -> void:
-	FactionMovement.apply(self, delta)
-
-
 func _apply_color() -> void:
 	if not body_mesh:
 		return
