@@ -307,7 +307,7 @@ func test_chat_action_sends_and_remembers_message_when_chat_closes() -> void:
 	assert_bool(client.chat_window.visible).is_false()
 	assert_str(client.last_chat_message).is_equal("hello")
 	assert_str(client.chat_text_edit.text).is_empty()
-	verify(server).chat("hello")
+	verify(server).chat.rpc_id(1, "hello")
 
 	Input.action_release("chat")
 	await get_tree().process_frame
@@ -316,7 +316,7 @@ func test_chat_action_sends_and_remembers_message_when_chat_closes() -> void:
 	client._unhandled_input(InputEventKey.new())
 
 	assert_str(client.last_chat_message).is_equal("hello")
-	verify(server).chat("")
+	verify(server).chat.rpc_id(1, "")
 
 
 func test_set_current_character_restores_camera_and_emits_update_signal() -> void:
