@@ -12,6 +12,20 @@ cd "$SCRIPT_DIR" || exit
 # scoop update godot-mono
 STEAMCMD_BIN=
 
+find_godot_on_path() {
+    local candidate resolved
+
+    for candidate in godot-mono godot4-mono godot godot4 godot-mono.exe godot4-mono.exe godot.exe godot4.exe; do
+        resolved=$(command -v "$candidate" 2>/dev/null || true)
+        if [ -n "$resolved" ] && [ -f "$resolved" ] && [ -x "$resolved" ]; then
+            printf '%s\n' "$resolved"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
 resolve_godot_binary() {
     local candidate resolved
 
@@ -30,22 +44,16 @@ resolve_godot_binary() {
             resolved=$(command -v "$candidate" 2>/dev/null || true)
         fi
 
-        if [ -z "$resolved" ] || [ ! -f "$resolved" ]; then
-            echo "❌ Godot executable not found: $candidate" >&2
-            return 1
-        fi
-        if [ ! -x "$resolved" ]; then
-            echo "❌ GODOT_BIN is not executable: $candidate" >&2
-            return 1
+        if [ -z "$resolved" ] || [ ! -f "$resolved" ] || [ ! -x "$resolved" ]; then
+            echo "⚠️ GODOT_BIN is not a usable executable: $candidate; searching PATH." >&2
+            resolved=$(find_godot_on_path || true)
+            if [ -z "$resolved" ]; then
+                echo "❌ Godot executable not found. Set GODOT_BIN to a valid executable or add Godot to PATH." >&2
+                return 1
+            fi
         fi
     else
-        for candidate in godot-mono godot4-mono godot godot4 godot-mono.exe godot4-mono.exe godot.exe godot4.exe; do
-            resolved=$(command -v "$candidate" 2>/dev/null || true)
-            if [ -n "$resolved" ] && [ -f "$resolved" ] && [ -x "$resolved" ]; then
-                break
-            fi
-            resolved=
-        done
+        resolved=$(find_godot_on_path || true)
 
         if [ -z "$resolved" ]; then
             echo "❌ Godot executable not found. Set GODOT_BIN or add Godot to PATH." >&2

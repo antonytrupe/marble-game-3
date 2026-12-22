@@ -1,6 +1,6 @@
 # Marble Game 3
 
-A multiplayer survival and crafting game built with Godot 4.7 and C#/.NET 8.0.
+A multiplayer survival and crafting game built with Godot 4.8 and C#/.NET 10.0.
 
 ## Overview
 
@@ -17,8 +17,8 @@ Marble Game 3 is a multiplayer survival game that combines resource gathering, c
 
 ## Prerequisites
 
-- [Godot 4.7](https://godotengine.org/) (with .NET support)
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [Godot 4.8](https://godotengine.org/) (with .NET support)
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Steamworks SDK](https://partner.steamgames.com/) (optional for development, required for Steam features)
 - [Jolt Physics](https://github.com/godot-jolt/godot-jolt) (Godot plugin)
 
@@ -26,20 +26,24 @@ Marble Game 3 is a multiplayer survival game that combines resource gathering, c
 
 ```powershell
 scoop bucket add extras
-scoop install godot-dotnet
+scoop install godot-mono
 ```
+
+For an existing Scoop installation, update it with `scoop update godot-mono`.
 
 ## Setup
 
-1.  **Godot Editor**: Ensure Godot export templates are downloaded (**Editor > Manage Export Templates**).
-2.  **Steam Integration**:
-    - Download and install the [Steamworks SDK](https://partner.steamgames.com/).
-    - Set the `STEAMCMD` environment variable to the path of the Steam builder executable, e.g.:
-      ```bash
-      export STEAMCMD="C:/Users/<user>/steamworks_sdk/sdk/tools/ContentBuilder/builder/steamcmd.exe"
-      ```
-3.  **Environment Variables**:
-    - `GODOT_BIN`: Path to your Godot executable (e.g., `C:\Path\To\godot-dotnet.exe`).
+1.  **Godot Editor**: Install the export templates matching the Godot .NET version selected by `GODOT_BIN` (**Editor > Manage Export Templates**).
+2.  **Steam Integration (optional)**: Install the [Steamworks SDK](https://partner.steamgames.com/) for Steam features. Steam publishing also requires SteamCMD and a Steam account with permission to publish this app; configure it when running the build as described below.
+3.  **Build environment**: Install Git for Windows to get Git Bash. Clear any stale `GODOT_BIN` value so the build script can find Godot from `PATH`:
+    ```bash
+    unset GODOT_BIN
+    ```
+    For a Scoop installation, you can explicitly select and verify its Godot .NET shim:
+    ```bash
+    export GODOT_BIN="$(command -v godot-mono.exe)"
+    test -x "$GODOT_BIN" && "$GODOT_BIN" --version
+    ```
 
 ## Running the Game
 
@@ -86,16 +90,29 @@ These HTML reports summarize test results; they do not contain code coverage. Co
 
 ## Building and Deploying
 
-The project includes a build script `build/build.sh` (requires a bash environment like Git Bash).
+The repository includes a manually run build script, `build/build.sh`; there is no configured CI workflow. Run it from the project root in Git Bash (or another Bash environment). It uses a valid `GODOT_BIN` environment variable if set, or searches `PATH` for a Godot executable. If `GODOT_BIN` points to a missing or non-executable path, the script warns and falls back to `PATH`; clear stale overrides with `unset GODOT_BIN` if needed. Set `GODOT_BIN` explicitly if `PATH` contains an older Godot version.
 
 ```bash
+cd /path/to/marble-game-3
 ./build/build.sh
 ```
 
-This script will:
-1. Run automated tests.
-2. Export the Godot project for all platforms (Windows, Linux, macOS).
-3. Deploy the build to Steam (if configured).
+The script runs the GdUnit4 tests first; a test failure stops the build. After tests pass, it exports all three presets:
+
+- Windows: `build/godot/exports/win-64/marblegame.exe`
+- Linux: `build/godot/exports/linux-x64/marblegame.x86_64`
+- macOS: `build/godot/exports/macOS/marblegame.app`
+
+The macOS export is unsigned and not notarized; sign and notarize it on macOS before public distribution.
+
+These export files are ignored by Git. To publish to Steam as well, set `STEAMCMD` in the same Git Bash session to the SteamCMD executable and run the script:
+
+```bash
+export STEAMCMD="/c/path/to/steamcmd.exe"
+./build/build.sh
+```
+
+With `STEAMCMD` set, the script increments `build_number.txt` after tests pass, creates the exports, and uploads using `build/steam/playtest_app.vdf`. That configuration targets the `unstable` Steam branch for app `4041750`; verify the branch and account permissions before publishing. The script currently logs in as `marble_game_developer`, so SteamCMD must be able to authenticate that account. If `STEAMCMD` is not set, tests and exports still run, but Steam publishing is skipped.
 
 ## Project Structure
 
