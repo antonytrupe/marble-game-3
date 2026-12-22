@@ -5,19 +5,81 @@ extends GdUnitTestSuite
 @warning_ignore('unused_parameter')
 @warning_ignore('return_value_discarded')
 
+class TestableClient extends Client:
+	func _ready() -> void:
+		pass
+
+
 var client: Client
 var first_character: MarbleCharacter
 var second_character: MarbleCharacter
+var _game: Node
 
 
 func before_test() -> void:
-	client = auto_free(Client.new())
+	_game = Node.new()
+	_game.name = "Game"
+	client = TestableClient.new()
+	client.name = "Client"
+	_game.add_child(client)
+	client.owner = _game
+	_add_unique_child(client, "ChatInput", TextEdit.new())
+	var chat_window: MarbleWindow = _add_unique_child(client, "ChatWindow", MarbleWindow.new())
+	chat_window.visible = false
+	_add_unique_child(client, "MarbleActionsWindow", load("res://src/actions_ui/marble_actions.tscn").instantiate())
+	_add_unique_child(client, "CrossHairs", ColorRect.new())
+	var world: World = World.new()
+	world.name = "World"
+	for child_name: String in ["Characters", "Flora", "Fauna", "Terra", "WarpMonuments", "Items"]:
+		_add_unique_child(world, child_name, Node3D.new())
+	_game.add_child(world)
+	world.owner = _game
+	var server: Server = Server.new()
+	server.name = "Server"
+	_add_unique_child(server, "UI", Control.new())
+	_add_unique_child(server, "Players")
+	_game.add_child(server)
+	server.owner = _game
+	var main_menu: MarbleWindow = MarbleWindow.new()
+	main_menu.name = "MainMenu"
+	_game.add_child(main_menu)
+	main_menu.owner = _game
+	get_tree().root.add_child(_game)
 	first_character = auto_free(MarbleCharacter.get_scene().instantiate())
 	first_character.name = "FirstCharacter"
 	add_child(first_character)
 	second_character = auto_free(MarbleCharacter.get_scene().instantiate())
 	second_character.name = "SecondCharacter"
 	add_child(second_character)
+
+
+func after_test() -> void:
+	for action: String in [
+		"command", "chat", "chat_last", "escape", "interact_right", "interact_left",
+		"jump", "fly", "right", "sprint",
+	]:
+		Input.action_release(action)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if is_instance_valid(client):
+		client._settings_dirty = false
+	if is_instance_valid(_game):
+		get_tree().root.remove_child(_game)
+		_game.free()
+	await get_tree().process_frame
+
+
+func _add_unique_child(parent: Node, child_name: String, child: Node = null) -> Node:
+	if child == null:
+		child = Node.new()
+	child.name = child_name
+	child.unique_name_in_owner = true
+	parent.add_child(child)
+	child.owner = parent
+	return child
+
+
+func _setup_input_controls() -> void:
+	client.chat_window.visible = false
 
 
 func test_camera_state_is_saved_and_restored_per_character() -> void:
@@ -103,3 +165,271 @@ func test_restore_camera_state_ignores_invalid_transform_values() -> void:
 
 	assert_that(first_character.camera_pivot.transform).is_equal(original_pivot)
 	assert_that(first_character.camera.transform).is_equal(expected_camera)
+
+
+func test_debug_forwards_arguments_to_debug_signal() -> void:
+	var received: Array[Array] = []
+	var listener: Callable = func(args: Array) -> void: received.append(args)
+	Debug.debug.connect(listener)
+
+	client.debug("client", 7)
+
+	Debug.debug.disconnect(listener)
+	assert_that(received).is_equal([["client", 7]])
+
+
+func test_is_server_matches_multiplayer_role() -> void:
+	assert_that(client.is_server()).is_equal(client.multiplayer.is_server())
+
+
+func test_mouse_motion_without_a_pressed_button_releases_mouse_capture() -> void:
+	client.current_character = first_character
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+	client._input(InputEventMouseMotion.new())
+
+	assert_int(Input.mouse_mode).is_equal(Input.MOUSE_MODE_VISIBLE)
+
+
+func test_mouse_motion_without_current_character_is_ignored() -> void:
+	client._input(InputEventMouseMotion.new())
+
+	assert_that(client.current_character).is_null()
+
+
+func test_escape_toggles_menu_and_crosshairs() -> void:
+	_setup_input_controls()
+	client.main_menu.visible = false
+	client.crosshairs.visible = true
+	Input.action_press("escape")
+
+	client._unhandled_input(InputEventKey.new())
+
+	assert_bool(client.main_menu.visible).is_true()
+	assert_bool(client.crosshairs.visible).is_false()
+
+
+func test_command_action_opens_and_closes_chat_with_slash_prefix() -> void:
+	_setup_input_controls()
+	Input.action_press("command")
+
+	client._unhandled_input(InputEventKey.new())
+
+	assert_bool(client.chat_window.visible).is_true()
+	assert_str(client.chat_text_edit.text).is_equal("/")
+	assert_int(client.chat_text_edit.get_caret_column()).is_equal(1)
+
+	Input.action_release("command")
+	await get_tree().process_frame
+	Input.action_press("command")
+	client._unhandled_input(InputEventKey.new())
+
+	assert_bool(client.chat_window.visible).is_false()
+	assert_bool(client.chat_text_edit.has_focus()).is_false()
+
+
+func test_chat_last_restores_the_last_message_when_chat_is_closed() -> void:
+	_setup_input_controls()
+	client.last_chat_message = "previous message"
+	Input.action_press("chat_last")
+
+	client._unhandled_input(InputEventKey.new())
+
+	assert_bool(client.chat_window.visible).is_true()
+	assert_str(client.chat_text_edit.text).is_equal("previous message")
+	assert_int(client.chat_text_edit.get_caret_column()).is_equal("previous message".length())
+
+
+func test_unhandled_input_dispatches_interactions_movement_jump_and_fly() -> void:
+	var character: MarbleCharacter = mock(MarbleCharacter)
+	client.current_character = character
+	client.chat_window = auto_free(MarbleWindow.new())
+	client.chat_window.visible = false
+	Input.action_press("interact_right")
+	Input.action_press("interact_left")
+	Input.action_press("jump")
+	Input.action_press("fly")
+	Input.action_press("right")
+	Input.action_press("sprint")
+
+	client._unhandled_input(InputEventKey.new())
+
+	verify(character).interact(MarbleCharacter.INTERACT.RIGHT)
+	verify(character).interact(MarbleCharacter.INTERACT.LEFT)
+	verify(character).server_jump()
+	verify(character).server_fly()
+	verify(character).server_set_mode(MarbleCharacter.MODE.HUSTLE)
+	verify(character).server_move(Vector2.RIGHT)
+
+
+func test_unhandled_input_skips_character_actions_while_chat_is_visible() -> void:
+	var character: MarbleCharacter = mock(MarbleCharacter)
+	client.current_character = character
+	client.chat_window = auto_free(MarbleWindow.new())
+	client.chat_window.visible = true
+	Input.action_press("jump")
+
+	client._unhandled_input(InputEventKey.new())
+
+	verify(character, 0).server_jump()
+	verify(character, 0).server_move(Vector2.ZERO)
+
+
+func test_unhandled_input_chat_action_opens_chat_and_chat_last_does_not_replace_open_text() -> void:
+	_setup_input_controls()
+	Input.action_press("chat")
+	client._unhandled_input(InputEventKey.new())
+	assert_bool(client.chat_window.visible).is_true()
+
+	Input.action_release("chat")
+	await get_tree().process_frame
+	client.chat_text_edit.text = "draft"
+	Input.action_press("chat_last")
+	client._unhandled_input(InputEventKey.new())
+
+	assert_str(client.chat_text_edit.text).is_equal("draft")
+
+
+func test_chat_action_sends_and_remembers_message_when_chat_closes() -> void:
+	var server: Server = mock(Server)
+	server.name = "MockServer"
+	_add_unique_child(server, "UI", Control.new())
+	_add_unique_child(server, "Players")
+	_game.add_child(server)
+	server.owner = _game
+	client.server = server
+	client.chat_window.visible = true
+	client.chat_text_edit.text = "hello"
+	Input.action_press("chat")
+
+	client._unhandled_input(InputEventKey.new())
+
+	assert_bool(client.chat_window.visible).is_false()
+	assert_str(client.last_chat_message).is_equal("hello")
+	assert_str(client.chat_text_edit.text).is_empty()
+	verify(server).chat("hello")
+
+	Input.action_release("chat")
+	await get_tree().process_frame
+	client.chat_window.visible = true
+	Input.action_press("chat")
+	client._unhandled_input(InputEventKey.new())
+
+	assert_str(client.last_chat_message).is_equal("hello")
+	verify(server).chat("")
+
+
+func test_set_current_character_restores_camera_and_emits_update_signal() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "SelectedCharacter"
+	client.world.characters.add_child(character)
+	var expected_pivot: Transform3D = Transform3D(Basis.from_euler(Vector3(0.3, 0.6, 0.0)), Vector3(1, 2, 3))
+	var expected_camera: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.5, 0.25, 4))
+	var section: String = "camera.SelectedCharacter"
+	client._client_settings.set_value(section, "camera_pivot_transform", expected_pivot)
+	client._client_settings.set_value(section, "camera_transform", expected_camera)
+	var updated: Array[MarbleCharacter] = []
+	var listener: Callable = func(selected: MarbleCharacter) -> void: updated.append(selected)
+	client.current_character_updated.connect(listener)
+
+	client.set_current_character(character.name)
+
+	client.current_character_updated.disconnect(listener)
+	assert_that(client.current_character).is_same(character)
+	assert_bool(character.camera.current).is_true()
+	assert_that(character.camera_pivot.transform).is_equal(expected_pivot)
+	assert_that(character.camera.transform).is_equal(expected_camera)
+	assert_that(updated).is_equal([character])
+
+
+func test_steam_signals_connect_lobby_joined_handler() -> void:
+	var was_connected: bool = Steam.lobby_joined.is_connected(client._on_lobby_joined)
+	client._steam_signals()
+
+	assert_bool(Steam.lobby_joined.is_connected(client._on_lobby_joined)).is_true()
+	if not was_connected:
+		Steam.lobby_joined.disconnect(client._on_lobby_joined)
+
+
+func test_notification_ignores_unrelated_notifications_and_saves_on_close_request() -> void:
+	client._notification(NOTIFICATION_TRANSLATION_CHANGED)
+	client._notification(NOTIFICATION_WM_CLOSE_REQUEST)
+
+	assert_bool(client._settings_dirty).is_false()
+
+
+func test_connecting_to_server_shows_client_and_world_and_hides_menu() -> void:
+	client.main_menu.visible = true
+	client.visible = false
+	client.world.visible = false
+
+	client._on_connected_to_server()
+
+	assert_bool(client.main_menu.visible).is_false()
+	assert_bool(client.visible).is_true()
+	assert_bool(client.world.visible).is_true()
+
+
+func test_server_disconnected_leaves_lobby_and_returns_to_menu() -> void:
+	client.main_menu.visible = false
+	client.visible = true
+	client.world.visible = true
+
+	client._server_disconnected()
+
+	assert_bool(client.main_menu.visible).is_true()
+	assert_bool(client.visible).is_false()
+	assert_bool(client.world.visible).is_false()
+	assert_int(Input.mouse_mode).is_equal(Input.MOUSE_MODE_VISIBLE)
+
+
+func test_camera_settings_section_uses_character_name() -> void:
+	assert_str(client._camera_settings_section(first_character)).is_equal("camera.FirstCharacter")
+
+
+func test_get_client_setting_returns_default_for_missing_key() -> void:
+	assert_that(client.get_client_setting("missing", "key", "fallback")).is_equal("fallback")
+
+
+func test_restore_camera_state_leaves_transforms_unchanged_when_keys_are_missing() -> void:
+	var original_pivot: Transform3D = first_character.camera_pivot.transform
+	var original_camera: Transform3D = first_character.camera.transform
+
+	client._restore_camera_state(ConfigFile.new(), first_character)
+
+	assert_that(first_character.camera_pivot.transform).is_equal(original_pivot)
+	assert_that(first_character.camera.transform).is_equal(original_camera)
+
+
+func test_migrate_legacy_camera_settings_reports_no_changes_when_values_are_already_present() -> void:
+	var settings: ConfigFile = ConfigFile.new()
+	var legacy_settings: ConfigFile = ConfigFile.new()
+	settings.set_value("camera.FirstCharacter", "camera_pivot_transform", Transform3D.IDENTITY)
+	settings.set_value("camera.FirstCharacter", "camera_transform", Transform3D.IDENTITY)
+	legacy_settings.set_value("FirstCharacter", "camera_pivot_transform", Transform3D.IDENTITY)
+	legacy_settings.set_value("FirstCharacter", "camera_transform", Transform3D.IDENTITY)
+
+	assert_bool(client._migrate_legacy_camera_settings(settings, legacy_settings)).is_false()
+
+
+func test_marking_settings_dirty_starts_timer_when_available() -> void:
+	var timer: Timer = auto_free(Timer.new())
+	add_child(timer)
+	client._settings_save_timer = timer
+
+	client._mark_client_settings_dirty()
+
+	assert_bool(client._settings_dirty).is_true()
+	assert_bool(timer.is_stopped()).is_false()
+
+
+func test_marking_settings_dirty_without_timer_is_safe() -> void:
+	client._mark_client_settings_dirty()
+
+	assert_bool(client._settings_dirty).is_true()
+
+
+func test_save_client_settings_does_nothing_when_settings_are_clean() -> void:
+	client._save_client_settings()
+
+	assert_bool(client._settings_dirty).is_false()

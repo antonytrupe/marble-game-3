@@ -76,21 +76,21 @@ mouse_filter = 2
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+[node name="Title" type="Label" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=110326652]
 custom_minimum_size = Vector2(280, 34)
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "MARBLE GAME 3"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+[node name="Subtitle" type="Label" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1945396174]
 custom_minimum_size = Vector2(280, 20)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "HOST OR JOIN A WORLD"
 horizontal_alignment = 1
 
-[node name="Separator" type="HSeparator" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+[node name="Separator" type="HSeparator" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1977105147]
 layout_mode = 2
 
 [node name="NewGameButton" type="Button" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=1595962444]
@@ -105,7 +105,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Show Friends"
 
-[node name="FriendsScroll" type="ScrollContainer" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer"]
+[node name="FriendsScroll" type="ScrollContainer" parent="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer" unique_id=979387429]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(280, 96)
@@ -181,8 +181,8 @@ text = "FPS:0"
 vertical_alignment = 1
 script = ExtResource("7_jhw8o")
 
-[connection signal="pressed" from="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/DeleteDataButton" to="MainMenu/Control" method="_on_delete_data_button_pressed"]
 [connection signal="pressed" from="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/NewGameButton" to="MainMenu/Control" method="_on_new_game_button_pressed"]
 [connection signal="pressed" from="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/ShowFriendsButton" to="MainMenu/Control" method="_on_show_friends_button_pressed"]
+[connection signal="pressed" from="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/DeleteDataButton" to="MainMenu/Control" method="_on_delete_data_button_pressed"]
 [connection signal="pressed" from="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/LoadGameButton" to="MainMenu/Control" method="_on_load_game_button_pressed"]
 [connection signal="pressed" from="MainMenu/Control/MarginContainer/CenterContainer/VBoxContainer/QuitButton" to="MainMenu/Control" method="_on_quit_button_pressed"]

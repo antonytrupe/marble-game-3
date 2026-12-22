@@ -114,8 +114,8 @@ layout_direction = 3
 value = 23.0
 rounded = true
 allow_greater = true
-suffix = "turns"
 custom_arrow_step = 1.0
+suffix = "turns"
 
 [connection signal="pressed" from="PanelContainer/HBoxContainer/VBoxContainer/HBoxContainer2/Cancel" to="." method="_on_cancel_pressed"]
 [connection signal="toggled" from="PanelContainer/HBoxContainer/VBoxContainer/HBoxContainer/Repeat" to="." method="_on_repeat_toggled"]
