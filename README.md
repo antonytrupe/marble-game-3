@@ -17,7 +17,7 @@ Marble Game 3 is a multiplayer survival game that combines resource gathering, c
 
 ## Prerequisites
 
-- Godot 4.8 with .NET support, available as `godot-mono` in `PATH` (or set `GODOT_BIN` for the shell build)
+- Godot 4.8 with .NET support, available as `godot-mono` in `PATH`
 - [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Steamworks SDK](https://partner.steamgames.com/) (optional for development, required for Steam features)
 - SteamCMD and an account with permission to publish this app (required for release builds)
@@ -79,6 +79,12 @@ Run the release build from the project root in Windows PowerShell:
 .\build\build.ps1
 ```
 
+From a POSIX shell, run the equivalent build with:
+
+```sh
+bash ./build/build.sh
+```
+
 The build runs tests, exports the Windows, Linux, and macOS presets, then publishes to Steam by default. Set `STEAMCMD` to the SteamCMD executable before running it:
 
 ```powershell
@@ -86,7 +92,7 @@ $env:STEAMCMD = 'C:\path\to\steamcmd.exe'
 .\build\build.ps1
 ```
 
-The Windows PowerShell workflow uses a standard Windows filesystem; no POSIX filesystem is required. To export without publishing, run `.\build\build.ps1 -SkipSteamPublish`. The macOS app bundle stays in the existing Steam depot layout, though Windows exports may still warn that Unix executable permissions or framework symlinks cannot be preserved.
+Both scripts run tests and export the Windows, Linux, and macOS presets before publishing. To export without publishing, pass `-SkipSteamPublish` to PowerShell or `--skip-steam-publish` to the shell script. The Windows PowerShell workflow uses a standard Windows filesystem; no POSIX filesystem is required. The macOS app bundle stays in the existing Steam depot layout, though Windows exports may still warn that Unix executable permissions or framework symlinks cannot be preserved.
 
 The exported files are:
 

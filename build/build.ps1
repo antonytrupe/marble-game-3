@@ -4,12 +4,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
+$godotBin = 'godot-mono'
 $presets = @('Windows Desktop', 'Linux', 'macOS')
 $macExportStage = $null
 
 Push-Location $projectRoot
 try {
-    godot-mono --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode
+    & $godotBin --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode
     if ($LASTEXITCODE -ne 0) {
         throw "GdUnit4 tests failed with exit code $LASTEXITCODE."
     }
@@ -19,10 +20,10 @@ try {
             $macExportStage = Join-Path ([System.IO.Path]::GetTempPath()) "marble-game-3-$([guid]::NewGuid().ToString('N'))"
             New-Item -ItemType Directory -Path $macExportStage | Out-Null
             $stagedApp = Join-Path $macExportStage 'marblegame.app'
-            godot-mono --headless --path . --export-release $preset $stagedApp
+            & $godotBin --headless --path . --export-release $preset $stagedApp
         }
         else {
-            godot-mono --headless --path . --export-release $preset
+            & $godotBin --headless --path . --export-release $preset
         }
         if ($LASTEXITCODE -ne 0) {
             throw "Godot export failed for preset '$preset' with exit code $LASTEXITCODE."

@@ -1,119 +1,135 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# Setup environment and directories
-SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd -P)
-cd "$SCRIPT_DIR" || exit
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P) || exit 1
+PROJECT_ROOT=$(CDPATH= cd "$SCRIPT_DIR/.." && pwd -P) || exit 1
+GODOT_BIN='godot-mono'
+SKIP_STEAM_PUBLISH=false
 
-# Global settings
-# scoop install godot-mono
-# scoop update godot-mono
-GODOT_BIN=${GODOT_BIN:-"godot-mono"}
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --skip-steam-publish)
+            SKIP_STEAM_PUBLISH=true
+            ;;
+        *)
+            printf 'Unknown option: %s\nUsage: %s [--skip-steam-publish]\n' "$1" "$0" >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
 
-# Resolve GODOT_BIN to a full path if it's just a command name
-if ! [ -f "$GODOT_BIN" ]; then
-    GODOT_BIN_PATH=$(which "$GODOT_BIN" 2>/dev/null || command -v "$GODOT_BIN" 2>/dev/null)
-    if [ -n "$GODOT_BIN_PATH" ]; then
-        GODOT_BIN="$GODOT_BIN_PATH"
-    fi
-fi
+cd "$PROJECT_ROOT" || exit 1
 
-# Generic Godot build function
-# Usage: build_godot "Export Name" "directory_path" "binary_name"
-build_godot() {
-    local EXPORT_NAME=$1
-    local EXPORT_DIR=$2
-    local BINARY_NAME=$3
-    local STAGING_DIR=""
-
-    mkdir -p "$EXPORT_DIR"
-    if [ "$EXPORT_NAME" = "macOS" ]; then
-        STAGING_DIR=$(mktemp -d)
-        if [ $? -ne 0 ]; then
-            echo "❌ Could not create temporary macOS export directory!"
+case "$GODOT_BIN" in
+    */*)
+        if [ ! -f "$GODOT_BIN" ]; then
+            printf 'Godot executable not found: %s\n' "$GODOT_BIN" >&2
             exit 1
         fi
-        local OUTPUT_PATH="$STAGING_DIR/$BINARY_NAME"
-    else
-        local OUTPUT_PATH="$PWD/$EXPORT_DIR/$BINARY_NAME"
-    fi
+        GODOT_BIN=$(CDPATH= cd "$(dirname "$GODOT_BIN")" && pwd -P)/$(basename "$GODOT_BIN")
+        ;;
+    *)
+        GODOT_BIN_PATH=$(command -v "$GODOT_BIN" 2>/dev/null) || {
+            printf 'Godot executable not found in PATH: %s\n' "$GODOT_BIN" >&2
+            exit 1
+        }
+        GODOT_BIN=$GODOT_BIN_PATH
+        ;;
+esac
 
-    echo "------------------------------------------------"
-    echo "🚀 Starting Godot $EXPORT_NAME export..."
-    
-    # Execute Godot export command
-    "$GODOT_BIN" --path ../ --quiet --headless --export-release "$EXPORT_NAME" "$OUTPUT_PATH"
-
-    if [ $? -eq 0 ]; then
-        if [ "$EXPORT_NAME" = "macOS" ]; then
-            rm -rf "$EXPORT_DIR/$BINARY_NAME" "$EXPORT_DIR/marblegame.command"
-            mv "$OUTPUT_PATH" "$EXPORT_DIR/$BINARY_NAME"
-            if [ $? -ne 0 ]; then
-                rm -rf "$STAGING_DIR"
-                echo "❌ Could not move the macOS app bundle into the export directory!"
-                exit 1
-            fi
-            mv "$STAGING_DIR/marblegame.command" "$EXPORT_DIR/marblegame.command"
-            if [ $? -ne 0 ]; then
-                rm -rf "$EXPORT_DIR/$BINARY_NAME" "$STAGING_DIR"
-                echo "❌ Could not move the macOS launcher into the export directory!"
-                exit 1
-            fi
-            rm -rf "$STAGING_DIR"
-        fi
-        echo "✅ Godot $EXPORT_NAME build SUCCEEDED!"
-    else
-        if [ -n "$STAGING_DIR" ]; then
-            rm -rf "$STAGING_DIR"
-        fi
-        echo "❌ Godot $EXPORT_NAME build FAILED!"
-        exit 1
-    fi
-}
-
-# Steam specific build function
-build_steam() {
-    echo "------------------------------------------------"
-    if [ -x "./scripts/pre-build.sh" ]; then
-        echo "⚙️ Running pre-build scripts..."
-        ./scripts/pre-build.sh || exit 1
-    fi
-
-    echo "📦 Starting Steam build..."
-    local APP_VDF="$SCRIPT_DIR/steam/playtest_app.vdf"
-
-    # STEAMCMD must be defined in your environment
-    if [ -z "$STEAMCMD" ]; then
-        echo "❌ STEAMCMD environment variable is not set!"
-        exit 1
-    fi
-
-    "$STEAMCMD" +login marble_game_developer +run_app_build "$APP_VDF" +quit
-
-    if [ $? -eq 0 ]; then
-        echo "✅ Steam build SUCCEEDED!"
-    else
-        echo "❌ Steam build FAILED!"
-        exit 1
-    fi
-}
-
-# --- MAIN EXECUTION ---
-echo "running tests"
-(cd .. && ./addons/gdUnit4/runtest.sh --godot_binary "$GODOT_BIN" -a res://src)
-TEST_EXIT_CODE=$?
-if [ $TEST_EXIT_CODE -ne 0 ] && [ $TEST_EXIT_CODE -ne 101 ]; then
-    echo "❌ Tests FAILED with exit code $TEST_EXIT_CODE!"
+if [ ! -x "$GODOT_BIN" ]; then
+    printf 'Godot executable is not executable: %s\n' "$GODOT_BIN" >&2
     exit 1
 fi
-echo "✅ Tests Passed"
 
-# Build each platform
-build_godot "Windows Desktop" "./godot/exports/win-64" "marblegame.exe"
-build_godot "Linux" "./godot/exports/linux-x64" "marblegame.x86_64"
-build_godot "macOS" "./godot/exports/macOS" "marblegame.app"
+echo 'Running tests'
+"$GODOT_BIN" --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode
+TEST_EXIT_CODE=$?
+if [ "$TEST_EXIT_CODE" -ne 0 ]; then
+    printf 'Tests failed with exit code %s.\n' "$TEST_EXIT_CODE" >&2
+    exit 1
+fi
+echo 'Tests passed'
 
-# Finalize with Steam
-build_steam
+build_godot() {
+    local export_name=$1
+    local binary_name=$2
+    local staging_dir=''
+    local output_path
+    local export_dir="$PROJECT_ROOT/build/godot/exports"
 
-echo "------------------------------------------------"
-echo "🎉 All builds completed successfully!"
+    echo "Starting Godot $export_name export..."
+    if [ "$export_name" = 'macOS' ]; then
+        staging_dir=$(mktemp -d "${TMPDIR:-/tmp}/marble-game-3.XXXXXX") || {
+            echo 'Could not create temporary macOS export directory.' >&2
+            return 1
+        }
+        output_path="$staging_dir/$binary_name"
+        if ! "$GODOT_BIN" --headless --path . --export-release "$export_name" "$output_path"; then
+            rm -rf "$staging_dir"
+            printf 'Godot export failed for preset %s.\n' "$export_name" >&2
+            return 1
+        fi
+
+        mkdir -p "$export_dir/macOS" || {
+            rm -rf "$staging_dir"
+            return 1
+        }
+        rm -rf "$export_dir/macOS/$binary_name" "$export_dir/macOS/marblegame.command"
+        if ! mv "$output_path" "$export_dir/macOS/"; then
+            rm -rf "$staging_dir"
+            echo 'Could not move the macOS app bundle into the export directory.' >&2
+            return 1
+        fi
+        if ! mv "$staging_dir/marblegame.command" "$export_dir/macOS/"; then
+            rm -rf "$export_dir/macOS/$binary_name" "$staging_dir"
+            echo 'Could not move the macOS launcher into the export directory.' >&2
+            return 1
+        fi
+        rm -rf "$staging_dir"
+    else
+        if ! "$GODOT_BIN" --headless --path . --export-release "$export_name"; then
+            printf 'Godot export failed for preset %s.\n' "$export_name" >&2
+            return 1
+        fi
+    fi
+
+    printf 'Godot %s export succeeded.\n' "$export_name"
+}
+
+build_godot 'Windows Desktop' 'marblegame.exe' || exit 1
+build_godot 'Linux' 'marblegame.x86_64' || exit 1
+build_godot 'macOS' 'marblegame.app' || exit 1
+
+if [ "$SKIP_STEAM_PUBLISH" = false ]; then
+    if [ -z "${STEAMCMD:-}" ]; then
+        echo 'Set STEAMCMD to the SteamCMD executable before publishing.' >&2
+        exit 1
+    fi
+
+    case "$STEAMCMD" in
+        */*)
+            STEAMCMD_PATH=$STEAMCMD
+            ;;
+        *)
+            STEAMCMD_PATH=$(command -v "$STEAMCMD" 2>/dev/null) || {
+                printf 'SteamCMD executable not found: %s\n' "$STEAMCMD" >&2
+                exit 1
+            }
+            ;;
+    esac
+    if [ ! -f "$STEAMCMD_PATH" ] || [ ! -x "$STEAMCMD_PATH" ]; then
+        printf 'SteamCMD executable not found or not executable: %s\n' "$STEAMCMD_PATH" >&2
+        exit 1
+    fi
+
+    sh "$SCRIPT_DIR/scripts/pre-build.sh" || exit 1
+    "$STEAMCMD_PATH" +login marble_game_developer +run_app_build "$SCRIPT_DIR/steam/playtest_app.vdf" +quit
+    STEAM_EXIT_CODE=$?
+    if [ "$STEAM_EXIT_CODE" -ne 0 ]; then
+        printf 'SteamCMD upload failed with exit code %s.\n' "$STEAM_EXIT_CODE" >&2
+        exit 1
+    fi
+fi
+
+echo 'All builds completed successfully.'

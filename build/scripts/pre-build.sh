@@ -1,29 +1,22 @@
 #!/bin/sh
 
-#build/scripts/pre-build.sh 
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P) || exit 1
+PROJECT_ROOT=$(CDPATH= cd "$SCRIPT_DIR/../.." && pwd -P) || exit 1
+VERSION_FILE="$PROJECT_ROOT/build_number.txt"
 
-VERSION_FILE="../build_number.txt"
-
-echo "Running pre-build hook: Incrementing build number..."
-
-# Check if the version file exists
 if [ ! -f "$VERSION_FILE" ]; then
-    echo "Error: $VERSION_FILE not found!"
+    printf 'Build number file not found: %s\n' "$VERSION_FILE" >&2
     exit 1
 fi
 
-# Read the current version number
 CURRENT_VERSION=$(cat "$VERSION_FILE")
+case "$CURRENT_VERSION" in
+    ''|*[!0-9]*)
+        printf 'Invalid build number in %s: %s\n' "$VERSION_FILE" "$CURRENT_VERSION" >&2
+        exit 1
+        ;;
+esac
 
-# Increment the version number (using expr for simple arithmetic)
 NEW_VERSION=$((CURRENT_VERSION + 1))
-
-# Write the new version number back to the file
-echo "$NEW_VERSION" > "$VERSION_FILE"
-echo "Build number incremented to $NEW_VERSION"
-
-# CRITICAL STEP: Add the modified file back to the git staging area,
-# otherwise the change won't be included in this commit.
-# git add "$VERSION_FILE"
-
-exit 0 # Exit with 0 to allow the commit to proceed
+printf '%s\n' "$NEW_VERSION" > "$VERSION_FILE"
+printf 'Build number incremented to %s\n' "$NEW_VERSION"
