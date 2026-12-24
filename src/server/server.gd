@@ -222,19 +222,18 @@ func request_current_character() -> void:
 
 @rpc("any_peer", "call_local")
 func chat(message: String) -> void:
-	debug(message)
-	#find the character that sent
+	if not multiplayer.is_server():
+		return
+
 	var peer_id: int = get_remote_sender_id()
-	var player: Player
-	if use_steam:
-		var steam_id: int = (multiplayer.multiplayer_peer as SteamMultiplayerPeer).get_steam_id_for_peer_id(peer_id)
-		#debug('steam_id:%s' % steam_id)
-		player = players.get_node('Steam_%s' % steam_id)
-	else:
-		player = connected_players.get(peer_id)
-	#debug('p.current_character_id:%s' % p.current_character_id)
-	var c_name: String = str(player.current_character_id)
-	var character: MarbleCharacter = world.characters.get_node(c_name)
+	if peer_id == 0:
+		peer_id = multiplayer.get_unique_id()
+	var player: Player = get_authenticated_player(peer_id)
+	var character: MarbleCharacter = get_controlled_character(peer_id) as MarbleCharacter
+	if not player or not character:
+		return
+
+	debug(message)
 	if message.begins_with("/"):
 		command(message, player, character)
 	else:
@@ -242,11 +241,17 @@ func chat(message: String) -> void:
 
 
 func command(cmd: String, player: Player, character: MarbleCharacter) -> void:
-	print(cmd)
-	if ! multiplayer.is_server():
-		print("not server")
+	if not multiplayer.is_server() or not player or not character:
+		return
+	if not peer_controls_character(player.peer_id, character):
 		return
 	var parts: PackedStringArray = cmd.replace("/", "").split(" ")
+	if parts.is_empty():
+		return
+	if parts[0] in ["persist", "teleport", "tele", "spawn"] and player.peer_id != 1:
+		return
+
+	print(cmd)
 	match parts[0]:
 		"persist":
 			_persist()
@@ -266,12 +271,40 @@ func command(cmd: String, player: Player, character: MarbleCharacter) -> void:
 			_spawn(character, parts)
 
 
+func get_authenticated_player(peer_id: int) -> Player:
+	if peer_id <= 0:
+		return null
+	var player: Player = connected_players.get(peer_id) as Player
+	if not player or player.peer_id != peer_id:
+		return null
+	return player
+
+
+func get_controlled_character(peer_id: int) -> Node3D:
+	var player: Player = get_authenticated_player(peer_id)
+	if not player or player.current_character_id.is_empty():
+		return null
+	var character: Node3D = world.characters.get_node_or_null(player.current_character_id) as Node3D
+	if not character or character.get("player_id") != player.name:
+		return null
+	return character
+
+
+func peer_controls_character(peer_id: int, character: Node3D) -> bool:
+	return is_instance_valid(character) and get_controlled_character(peer_id) == character
+
+
 func _switch_character(player: Player, target: MarbleCharacter) -> bool:
 	if not is_instance_valid(target) or target.player_id != "" and target.player_id != player.name:
 		return false
 	if target.name == player.current_character_id:
 		return false
 
+	var previous_character: MarbleCharacter = world.characters.get_node_or_null(
+			player.current_character_id) as MarbleCharacter
+	if previous_character and previous_character.get_multiplayer_authority() == player.peer_id:
+		previous_character.set_multiplayer_authority(1)
+	target.set_multiplayer_authority(player.peer_id)
 	if not player.characters.has(target.name):
 		player.characters.append(target.name)
 	target.player_id = player.name
@@ -683,6 +716,7 @@ func _on_peer_connected(peer_id: int=1) -> void:
 	if not p.characters.has(c.name):
 		p.characters.append(c.name)
 	c.player_id = p.name
+	c.set_multiplayer_authority(peer_id)
 	c.player_name = identity.display_name
 	c._update_label()
 	Persistance.persist.emit(c)

@@ -182,6 +182,13 @@ func is_server() -> bool:
 	return multiplayer.is_server()
 
 
+func _is_authorized_controller() -> bool:
+	if not is_server():
+		return false
+	var peer_id: int = multiplayer.get_remote_sender_id()
+	return peer_id == 0 or peer_id == get_multiplayer_authority()
+
+
 func get_target() -> Object:
 	var entity: Object = raycast.get_collider()
 	return entity
@@ -293,7 +300,7 @@ func set_nonplayer_raycast_active(active: bool) -> void:
 ## client calls this. it does not run locally
 @rpc("any_peer")
 func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
-	if !is_server():
+	if not _is_authorized_controller():
 		return
 
 	# NPC raycasts are normally disabled. Enable one only long enough to query
@@ -449,8 +456,8 @@ func calculate_warp() -> void:
 
 @rpc("any_peer", "call_local")
 func server_jump() -> void:
-	#if !is_server():
-	#return
+	if not _is_authorized_controller():
+		return
 	if character.is_on_floor() and warp_speed <= MAX_CONTROLLED_WARP:
 		character.velocity.y = JUMP_VELOCITY * min(warp_speed, MAX_CONTROLLED_WARP)
 	elif flying:
@@ -459,8 +466,8 @@ func server_jump() -> void:
 
 @rpc("any_peer", "call_local")
 func server_fly() -> void:
-	#if !is_server():
-	#return
+	if not _is_authorized_controller():
+		return
 	#stop flying
 	if flying:
 		flying = false
@@ -508,14 +515,16 @@ func do_actions() -> void:
 
 @rpc("any_peer", "call_local")
 func server_set_mode(new_mode: int) -> void:
+	if not _is_authorized_controller():
+		return
 	if new_mode in [MODE.WALK, MODE.HUSTLE, MODE.CROUCH, MODE.RUN]:
 		mode = new_mode as MODE
 
 
 @rpc("any_peer", "call_local")
 func server_move(d: Vector2) -> void:
-	#if !is_server():
-	#return
+	if not _is_authorized_controller():
+		return
 	var direction: Vector3 = (character.transform.basis.x * d.x + character.transform.basis.z * d.y).normalized()
 	var min_warp_speed: int = min(warp_speed, MAX_CONTROLLED_WARP)
 	var move_speed: float = mode * SPEED_MULTIPLIER * speed * min_warp_speed
@@ -538,7 +547,9 @@ func server_move(d: Vector2) -> void:
 
 @rpc("any_peer")
 func server_warp(value: int) -> void:
-	if !is_server():
+	if not _is_authorized_controller():
+		return
+	if value < 1 or value > MAX_CONTROLLED_WARP:
 		return
 	warp_speed = value
 	Persistance.persist.emit(self)
@@ -551,8 +562,8 @@ func _set_warp_speed(w: int) -> void:
 
 @rpc("any_peer", "call_local")
 func server_turn(value: Vector2) -> void:
-	#if !is_server():
-	#return
+	if not _is_authorized_controller():
+		return
 	character.rotate_y(-value.x * .005)
 
 

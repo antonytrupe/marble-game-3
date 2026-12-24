@@ -6,6 +6,9 @@ const VISIBILITY_THRESHOLD_SECONDS: int = 120
 const VISIBILITY_THRESHOLD_MINUTES: int = 6000
 const VISIBILITY_THRESHOLD_HOURS: int = 60000
 const HOURS_IN_CLOCK_FACE: float = 12.0
+const MAX_WARP_SPEED: int = 24192000
+const MAX_RADIUS: int = 600
+const MAX_SETTINGS_DISTANCE: float = 5.0
 
 const SCENE: PackedScene = preload("res://src/warp_monument/warp_monument.tscn")
 
@@ -71,9 +74,27 @@ func _on_synchronized() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func request_server_update(new_warp: int, new_radius: int) -> void:
-	if not multiplayer.is_server(): return
+	if not multiplayer.is_server():
+		return
+	if not _can_peer_update(multiplayer.get_remote_sender_id()):
+		return
+	if new_warp < 1 or new_warp > MAX_WARP_SPEED or new_radius < 1 or new_radius > MAX_RADIUS:
+		return
 	warp_speed = new_warp
 	radius = new_radius
+
+
+func _can_peer_update(peer_id: int) -> bool:
+	if not multiplayer.is_server():
+		return false
+	if peer_id == 0:
+		return true
+	var server: Node = get_node_or_null("/root/Game/Server")
+	if not server:
+		return false
+	var character: Node3D = server.call("get_controlled_character", peer_id) as Node3D
+	return character != null and character.global_position.distance_squared_to(global_position) \
+			<= MAX_SETTINGS_DISTANCE * MAX_SETTINGS_DISTANCE
 
 func _on_warp_slider_value_changed(value: float) -> void:
 	_handle_input_update(int(value), radius)
@@ -91,11 +112,11 @@ func _handle_input_update(w: int, r: int) -> void:
 ## --- Authoritative Setters ---
 
 func _set_warp_speed(v: int) -> void:
-	warp_speed = v
+	warp_speed = clampi(v, 1, MAX_WARP_SPEED)
 	if is_node_ready(): _on_synchronized()
 
 func _set_radius(v: int) -> void:
-	radius = v
+	radius = clampi(v, 1, MAX_RADIUS)
 	if is_node_ready(): _on_synchronized()
 
 ## --- Processing & Clock Logic ---

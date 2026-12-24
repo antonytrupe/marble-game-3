@@ -244,6 +244,97 @@ func test_current_character_request_ignores_unmapped_peer() -> void:
 	verify_no_interactions(client)
 
 
+func test_controlled_character_requires_current_owner_and_connected_peer() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "OwnedCharacter"
+	_world.characters.add_child(character)
+	var player: Player = Player.new()
+	player.name = "ENet_42"
+	player.peer_id = 42
+	player.current_character_id = character.name
+	character.player_id = player.name
+	_server.players.add_child(player)
+	_server.connected_players[42] = player
+
+	assert_that(_server.get_controlled_character(42)).is_same(character)
+	assert_that(_server.get_authenticated_player(0)).is_null()
+
+	character.player_id = "ENet_99"
+	assert_that(_server.get_controlled_character(42)).is_null()
+	character.player_id = player.name
+	player.peer_id = 99
+	assert_that(_server.get_controlled_character(42)).is_null()
+
+
+func test_non_host_cannot_run_privileged_teleport_command() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "ClientCharacter"
+	_world.characters.add_child(character)
+	var player: Player = Player.new()
+	player.name = "ENet_2"
+	player.peer_id = 2
+	player.current_character_id = character.name
+	character.player_id = player.name
+	_server.players.add_child(player)
+	_server.connected_players[2] = player
+
+	_server.command("/teleport 10 20 30", player, character)
+
+	assert_that(character.position).is_equal(Vector3.ZERO)
+
+
+func test_only_nearby_controlled_peer_can_update_monument() -> void:
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "MonumentOwner"
+	_world.characters.add_child(character)
+	var player: Player = Player.new()
+	player.name = "ENet_42"
+	player.peer_id = 42
+	player.current_character_id = character.name
+	character.player_id = player.name
+	_server.players.add_child(player)
+	_server.connected_players[42] = player
+	var monument: WarpMonument = WarpMonument.SCENE.instantiate()
+	monument.add_child(monument.age)
+	_world.warp_monuments.add_child(monument)
+
+	character.global_position = Vector3(4.9, 0, 0)
+	assert_bool(monument._can_peer_update(42)).is_true()
+	character.global_position = Vector3(5.1, 0, 0)
+	assert_bool(monument._can_peer_update(42)).is_false()
+	assert_bool(monument._can_peer_update(99)).is_false()
+
+
+func test_character_rpc_handlers_reject_unauthorized_peer() -> void:
+	var character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
+	_world.characters.add_child(character)
+	do_return(false).on(character)._is_authorized_controller()
+	var initial_rotation: Vector3 = character.rotation
+	character.server_set_mode(MarbleCharacter.MODE.RUN)
+	character.server_move(Vector2.RIGHT)
+	character.server_turn(Vector2.RIGHT)
+	character.server_warp(5)
+	character.server_jump()
+	character.server_fly()
+	character.interact(MarbleCharacter.INTERACT.RIGHT)
+
+	assert_that(character.mode).is_equal(MarbleCharacter.MODE.WALK)
+	assert_that(character.velocity).is_equal(Vector3.ZERO)
+	assert_that(character.rotation).is_equal(initial_rotation)
+	assert_int(character.warp_speed).is_equal(1)
+	assert_bool(character.flying).is_false()
+
+
+func test_server_warp_rejects_out_of_range_values() -> void:
+	var character: MarbleCharacter = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
+	_world.characters.add_child(character)
+	do_return(true).on(character)._is_authorized_controller()
+	character.server_warp(0)
+	character.server_warp(MarbleCharacter.MAX_CONTROLLED_WARP + 1)
+
+	assert_int(character.warp_speed).is_equal(1)
+
+
 func test_on_peer_connected_enet_sets_friend_name() -> void:
 	_server.use_steam = false
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
@@ -436,7 +527,9 @@ func test_switch_command_claims_unowned_target_and_updates_current_character() -
 	player.peer_id = 1
 	player.characters.append(current_character.name)
 	player.current_character_id = current_character.name
+	current_character.player_id = player.name
 	_server.players.add_child(player)
+	_server.connected_players[1] = player
 
 	do_return(target_character).on(current_character).get_target()
 	_server.command("/switch", player, current_character)
@@ -468,7 +561,9 @@ func test_switch_command_cannot_take_over_another_players_character() -> void:
 	player.peer_id = 1
 	player.characters.append(current_character.name)
 	player.current_character_id = current_character.name
+	current_character.player_id = player.name
 	_server.players.add_child(player)
+	_server.connected_players[1] = player
 
 	do_return(target_character).on(current_character).get_target()
 	_server.command("/switch", player, current_character)

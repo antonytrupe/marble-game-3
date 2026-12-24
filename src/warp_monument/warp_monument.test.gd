@@ -89,3 +89,17 @@ func test_persistence_round_trip_restores_transform_age_and_settings() -> void:
 	assert_int(monument.warp_speed).is_equal(8)
 	assert_int(monument.radius).is_equal(9)
 	assert_float(monument.scanner_shape.shape.radius).is_equal(9.0)
+
+
+func test_remote_settings_are_bounded_and_setters_clamp_values() -> void:
+	var monument: WarpMonument = _create_monument()
+	monument.warp_speed = 8
+	monument.radius = 6
+	monument.request_server_update(WarpMonument.MAX_WARP_SPEED + 1, 7)
+	assert_int(monument.warp_speed).is_equal(8)
+	assert_int(monument.radius).is_equal(6)
+
+	monument.warp_speed = WarpMonument.MAX_WARP_SPEED + 1
+	monument.radius = WarpMonument.MAX_RADIUS + 1
+	assert_int(monument.warp_speed).is_equal(WarpMonument.MAX_WARP_SPEED)
+	assert_int(monument.radius).is_equal(WarpMonument.MAX_RADIUS)
