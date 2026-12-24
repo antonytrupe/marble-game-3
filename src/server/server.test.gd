@@ -194,6 +194,29 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 	assert_int(player.peer_id).is_equal(1)
 
 
+func test_on_peer_connected_reports_client_and_current_character() -> void:
+	_server.use_steam = false
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "test_char"
+	_world.characters.add_child(character)
+	var player: Player = Player.new()
+	player.name = "ENet_1"
+	player.current_character_id = character.name
+	_server.players.add_child(player)
+	var notices: Array[Array] = []
+	var listener: Callable = func(message: Array) -> void: notices.append(message)
+	Debug.info.connect(listener)
+
+	_server._on_peer_connected(1)
+
+	Debug.info.disconnect(listener)
+	assert_that(notices).is_equal([[
+		"Active camera set for current character: test_char",
+	], [
+		"Client connected: Player_1 (ENet_1), active character: test_char",
+	]])
+
+
 func test_current_character_request_answers_for_requesting_player() -> void:
 	var peer_id: int = 2
 	var player: Player = Player.new()

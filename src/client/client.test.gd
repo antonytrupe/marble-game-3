@@ -312,15 +312,22 @@ func test_set_current_character_restores_camera_and_emits_update_signal() -> voi
 	var updated: Array[MarbleCharacter] = []
 	var listener: Callable = func(selected: MarbleCharacter) -> void: updated.append(selected)
 	client.current_character_updated.connect(listener)
+	var notices: Array[Array] = []
+	var info_listener: Callable = func(message: Array) -> void: notices.append(message)
+	Debug.info.connect(info_listener)
 
 	client.set_current_character(character.name)
 
 	client.current_character_updated.disconnect(listener)
+	Debug.info.disconnect(info_listener)
 	assert_that(client.current_character).is_same(character)
 	assert_bool(character.camera.current).is_true()
 	assert_that(character.camera_pivot.transform).is_equal(expected_pivot)
 	assert_that(character.camera.transform).is_equal(expected_camera)
 	assert_that(updated).is_equal([character])
+	assert_that(notices).is_equal([[
+		"Active camera set for current character: SelectedCharacter",
+	]])
 
 
 func test_set_current_character_uses_default_camera_position_without_saved_settings() -> void:

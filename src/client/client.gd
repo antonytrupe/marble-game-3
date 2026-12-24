@@ -267,6 +267,7 @@ func set_current_character(character_id: String) -> void:
 	if not current_character.is_node_ready():
 		await current_character.ready
 	current_character.camera.make_current()
+	Debug.info.emit(["Active camera set for current character: %s" % current_character.name])
 	_restore_camera_state(_client_settings, current_character)
 	current_character_updated.emit(current_character)
 

@@ -30,9 +30,6 @@ properties/4/replication_mode = 2
 properties/5/path = NodePath(".:turn")
 properties/5/spawn = true
 properties/5/replication_mode = 2
-properties/6/path = NodePath(".:color")
-properties/6/spawn = true
-properties/6/replication_mode = 2
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ywp1v"]
 render_priority = 0
@@ -134,7 +131,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8934824, -0.3450668)
 
 [node name="Camera3D" type="Camera3D" parent="CameraPivot" unique_id=1590937061]
 unique_name_in_owner = true
-position = Vector3(0, 0, 4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4)
 attributes = SubResource("CameraAttributesPractical_k8eue")
 
 [node name="RayCast3D" type="RayCast3D" parent="CameraPivot" unique_id=917288751]

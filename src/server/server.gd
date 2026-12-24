@@ -110,14 +110,18 @@ func _on_entity_persisted(entity_key: String, data: Dictionary) -> void:
 		_:
 			return
 
+	_report_info_to_peers(message)
+
+
+func _report_info_to_peers(message: String) -> void:
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		_report_persisted.rpc(message)
+		_report_info.rpc(message)
 	else:
-		_report_persisted(message)
+		_report_info(message)
 
 
 @rpc("authority", "call_local", "reliable")
-func _report_persisted(message: String) -> void:
+func _report_info(message: String) -> void:
 	Debug.info.emit([message])
 
 
@@ -688,6 +692,11 @@ func _on_peer_connected(peer_id: int=1) -> void:
 		client.set_current_character(p.current_character_id)
 	elif multiplayer.has_multiplayer_peer():
 		client.set_current_character.rpc_id(peer_id, p.current_character_id)
+	_report_info_to_peers("Client connected: %s (%s), active character: %s" % [
+		identity.display_name,
+		player_id,
+		c.name,
+	])
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	var p: Player = connected_players.get(peer_id) as Player
