@@ -581,11 +581,18 @@ func _rotate_camera(value: Vector2) -> void:
 
 #region persistence functions
 func get_data() -> Dictionary:
+	var persisted_player_id: String = player_id
+	if (
+		player_id.begins_with("Session_")
+		or player_id.begins_with("ENet_")
+		or player_id.begins_with("SteamPeer_")
+	):
+		persisted_player_id = ""
 	return {
 		"name": name,
 		"parent": str(get_parent().get_path()) if get_parent() else "",
 		"scene_file_path": get_scene_file_path(),
-		"player_id": player_id,
+		"player_id": persisted_player_id,
 		"player_name": player_name,
 		"warp_speed": warp_speed,
 		"max_health": max_health,

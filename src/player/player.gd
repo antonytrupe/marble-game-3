@@ -11,12 +11,15 @@ var characters: Array = []
 var peer_id: int
 var current_character_id: String
 var steam_name: String
+var has_persistent_identity: bool = false
 
 @onready var server: Server = get_node_or_null("/root/Game/Server") as Server
 
 
 ## for serializing
 func get_data() -> Dictionary:
+	if not has_persistent_identity:
+		return {}
 	return {
 		"name": name,
 		"parent": str(get_parent().get_path()) if get_parent() else "",

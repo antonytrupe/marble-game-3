@@ -171,9 +171,9 @@ func test_quit_without_steam_does_not_call_leave_lobby() -> void:
 	_server.quit()
 
 
-func test_on_peer_connected_enet_player_id_format() -> void:
-	# When use_steam is false, player_id should be "ENet_<peer_id>"
+func test_on_peer_connected_enet_does_not_reuse_peer_scoped_player() -> void:
 	_server.use_steam = false
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
 	# Create a character from scene so @onready child nodes exist
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
@@ -188,14 +188,16 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 
 	_server._on_peer_connected(1)
 
-	# Verify the player was found and connected
-	assert_bool(_server.connected_players.has(1)).is_true()
-	assert_object(_server.connected_players[1]).is_same(player)
-	assert_int(player.peer_id).is_equal(1)
+	var connected_player: Player = _server.connected_players[1] as Player
+	assert_object(connected_player).is_not_same(player)
+	assert_bool(connected_player.name.begins_with("Session_")).is_true()
+	assert_int(connected_player.peer_id).is_equal(1)
+	assert_int(player.peer_id).is_equal(99)
 
 
 func test_on_peer_connected_reports_client_and_current_character() -> void:
 	_server.use_steam = false
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
 	_world.characters.add_child(character)
@@ -210,10 +212,14 @@ func test_on_peer_connected_reports_client_and_current_character() -> void:
 	_server._on_peer_connected(1)
 
 	Debug.info.disconnect(listener)
+	var connected_player: Player = _server.connected_players[1] as Player
 	assert_that(notices).is_equal([[
-		"Active camera set for current character: test_char",
+		"Active camera set for current character: %s" % connected_player.current_character_id,
 	], [
-		"Client connected: Player_1 (ENet_1), active character: test_char",
+		"Client connected: Player_1 (%s), active character: %s" % [
+			connected_player.name,
+			connected_player.current_character_id,
+		],
 	]])
 
 
@@ -337,6 +343,7 @@ func test_server_warp_rejects_out_of_range_values() -> void:
 
 func test_on_peer_connected_enet_sets_friend_name() -> void:
 	_server.use_steam = false
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"
 	_server.world.characters.add_child(character)
@@ -349,7 +356,12 @@ func test_on_peer_connected_enet_sets_friend_name() -> void:
 
 	_server._on_peer_connected(1)
 
-	assert_str(character.player_name).is_equal("Player_1")
+	var connected_player: Player = _server.connected_players[1] as Player
+	assert_object(connected_player).is_not_same(player)
+	assert_bool(connected_player.name.begins_with("Session_")).is_true()
+	assert_bool(connected_player.get_data().is_empty()).is_true()
+	assert_str(character.player_name).is_equal("")
+	assert_int(character.get_multiplayer_authority()).is_equal(1)
 
 
 func test_on_peer_connected_steam_player_id_format() -> void:
@@ -379,22 +391,88 @@ func test_steam_identity_is_stable_across_peer_ids_but_enet_identity_is_not() ->
 	var steam_identity_b: Dictionary = _server._get_player_identity(43)
 	assert_str(steam_identity_a.player_id).is_equal("Steam_123")
 	assert_str(steam_identity_b.player_id).is_equal("Steam_123")
+	assert_bool(steam_identity_a.persistent_identity).is_true()
+	assert_bool(steam_identity_b.persistent_identity).is_true()
 
 	_server.use_steam = false
 	var enet_identity_a: Dictionary = _server._get_player_identity(42)
 	var enet_identity_b: Dictionary = _server._get_player_identity(43)
-	assert_str(enet_identity_a.player_id).is_equal("ENet_42")
-	assert_str(enet_identity_b.player_id).is_equal("ENet_43")
+	assert_bool(enet_identity_a.player_id.begins_with("Session_")).is_true()
+	assert_bool(enet_identity_b.player_id.begins_with("Session_")).is_true()
+	assert_bool(enet_identity_a.persistent_identity).is_false()
+	assert_bool(enet_identity_b.persistent_identity).is_false()
+	assert_str(enet_identity_a.player_id).is_not_equal(enet_identity_b.player_id)
 
 
-func test_steam_identity_without_steam_id_is_scoped_to_peer_id() -> void:
+func test_steam_identity_without_steam_id_is_session_scoped() -> void:
 	_server.use_steam = true
 	do_return(0).on(_server).get_steam_id(any_int())
 
 	var identity_a: Dictionary = _server._get_player_identity(42)
 	var identity_b: Dictionary = _server._get_player_identity(43)
-	assert_str(identity_a.player_id).is_equal("SteamPeer_42")
-	assert_str(identity_b.player_id).is_equal("SteamPeer_43")
+	assert_bool(identity_a.player_id.begins_with("Session_")).is_true()
+	assert_bool(identity_b.player_id.begins_with("Session_")).is_true()
+	assert_bool(identity_a.persistent_identity).is_false()
+	assert_bool(identity_b.persistent_identity).is_false()
+	assert_str(identity_a.player_id).is_not_equal(identity_b.player_id)
+	assert_str(_server._get_player_identity(42).player_id).is_equal(identity_a.player_id)
+
+
+func test_fallback_peer_id_cannot_reuse_persisted_player_or_character() -> void:
+	_server.use_steam = false
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "persisted_enet_character"
+	character.player_id = "ENet_42"
+	_world.characters.add_child(character)
+
+	var player: Player = Player.new()
+	player.name = "ENet_42"
+	player.characters.append(character.name)
+	player.current_character_id = character.name
+	_server.players.add_child(player)
+
+	_server._on_peer_connected(42)
+
+	var connected_player: Player = _server.connected_players[42] as Player
+	assert_object(connected_player).is_not_same(player)
+	assert_str(connected_player.current_character_id).is_not_equal(character.name)
+	assert_object(_server.get_controlled_character(42)).is_not_same(character)
+	assert_int(character.get_multiplayer_authority()).is_equal(1)
+	assert_bool(connected_player.get_data().is_empty()).is_true()
+	var connected_character: MarbleCharacter = _world.characters.get_node_or_null(
+		connected_player.current_character_id) as MarbleCharacter
+	assert_str(connected_character.get_data().player_id).is_equal("")
+
+
+func test_fallback_identity_changes_when_peer_id_is_reused() -> void:
+	_server.use_steam = false
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	_server._on_peer_connected(42)
+	var first_identity: String = (_server.connected_players[42] as Player).name
+
+	_server._on_peer_disconnected(42)
+	_server._on_peer_connected(42)
+	var second_identity: String = (_server.connected_players[42] as Player).name
+
+	assert_str(second_identity).is_not_equal(first_identity)
+	assert_bool((_server.connected_players[42] as Player).get_data().is_empty()).is_true()
+
+
+func test_load_object_ignores_legacy_peer_scoped_player_records() -> void:
+	_server._load_object("ENet_42", {
+		"name": "ENet_42",
+		"parent": str(_server.players.get_path()),
+		"scene_file_path": "res://src/player/player.tscn",
+	})
+	_server._load_object("SteamPeer_42", {
+		"name": "SteamPeer_42",
+		"parent": str(_server.players.get_path()),
+		"scene_file_path": "res://src/player/player.tscn",
+	})
+
+	assert_bool(_server.players.has_node("ENet_42")).is_false()
+	assert_bool(_server.players.has_node("SteamPeer_42")).is_false()
 
 
 func test_reconnect_reuses_steam_player_after_host_peer_reassignment() -> void:
@@ -656,16 +734,16 @@ func test_server_persistence_helpers_and_ui_methods() -> void:
 
 func test_player_identity_and_peer_helpers_handle_enet_and_missing_steam_peer() -> void:
 	_server.use_steam = false
-	assert_that(_server._get_player_identity(17)).is_equal({
-		"player_id": "ENet_17",
-		"display_name": "Player_17",
-	})
+	var enet_identity: Dictionary = _server._get_player_identity(17)
+	assert_bool(enet_identity.player_id.begins_with("Session_")).is_true()
+	assert_str(enet_identity.display_name).is_equal("Player_17")
+	assert_bool(enet_identity.persistent_identity).is_false()
 
 	_server.use_steam = true
-	assert_that(_server._get_player_identity(23)).is_equal({
-		"player_id": "SteamPeer_23",
-		"display_name": "Player_23",
-	})
+	var steam_fallback_identity: Dictionary = _server._get_player_identity(23)
+	assert_bool(steam_fallback_identity.player_id.begins_with("Session_")).is_true()
+	assert_str(steam_fallback_identity.display_name).is_equal("Player_23")
+	assert_bool(steam_fallback_identity.persistent_identity).is_false()
 	assert_int(_server.get_steam_id(23)).is_equal(0)
 	assert_int(_server.get_remote_sender_id()).is_equal(0)
 
@@ -678,6 +756,7 @@ func test_steam_host_identity_uses_local_id_before_peer_is_created() -> void:
 	assert_that(_server._get_player_identity(1)).is_equal({
 		"player_id": "Steam_123",
 		"display_name": "Player_1",
+		"persistent_identity": true,
 	})
 
 

@@ -4,12 +4,13 @@ extends GdUnitTestSuite
 
 func test_get_data_includes_player_and_character_state() -> void:
 	var player: Player = auto_free(Player.new())
-	player.name = "ENet_12"
+	player.name = "Steam_12"
+	player.has_persistent_identity = true
 	player.characters = ["character_a", "character_b"]
 	player.current_character_id = "character_b"
 
 	var data: Dictionary = player.get_data()
-	assert_str(data.name).is_equal("ENet_12")
+	assert_str(data.name).is_equal("Steam_12")
 	assert_that(data.characters).is_equal(["character_a", "character_b"])
 	assert_str(data.current_character_id).is_equal("character_b")
 	assert_str(data.parent).is_empty()

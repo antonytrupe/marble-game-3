@@ -15,6 +15,7 @@ extends Node
 
 var lobby_id: int = 0
 var use_steam: bool = true
+var _session_player_ids: Dictionary = {}
 
 
 func _steam_signals() -> void:
@@ -64,6 +65,8 @@ func _load_object(object_name: String, data: Dictionary) -> void:
 	var scene_file_path: String = str(data.get("scene_file_path", ""))
 	if node_name.is_empty() or node_name != object_name or parent_path.is_empty():
 		return
+	if scene_file_path == "res://src/player/player.tscn" and _is_session_scoped_player_id(node_name):
+		return
 	var parent: Node = get_node_or_null(parent_path)
 	if not parent or scene_file_path.is_empty() or not ResourceLoader.exists(scene_file_path):
 		return
@@ -90,6 +93,14 @@ func _load_object(object_name: String, data: Dictionary) -> void:
 
 func _persist() -> void:
 	Persistance.snapshot()
+
+
+func _is_session_scoped_player_id(player_id: String) -> bool:
+	return (
+		player_id.begins_with("ENet_")
+		or player_id.begins_with("SteamPeer_")
+		or player_id.begins_with("Session_")
+	)
 
 
 func _on_entity_persisted(entity_key: String, data: Dictionary) -> void:
@@ -316,7 +327,8 @@ func _switch_character(player: Player, target: MarbleCharacter) -> bool:
 	target._update_label()
 	player.current_character_id = target.name
 	Persistance.persist.emit(target)
-	Persistance.persist.emit(player)
+	if player.has_persistent_identity:
+		Persistance.persist.emit(player)
 
 	if player.peer_id == 1:
 		client.set_current_character(target.name)
@@ -637,10 +649,11 @@ func _spawn_mob(count: int, center: Vector3) -> void:
 
 ## peer_id from multiplayer_peer
 ## player_id Steam:steam_id
-func _create_player(peer_id: int, player_id: String) -> Player:
+func _create_player(peer_id: int, player_id: String, persistent_identity: bool) -> Player:
 	var p: Player = Player.get_scene().instantiate()
 	p.peer_id = peer_id
 	p.name = player_id
+	p.has_persistent_identity = persistent_identity
 	var c: MarbleCharacter = _create_character()
 	c.player_id = player_id
 	p.characters.append(c.name)
@@ -649,7 +662,8 @@ func _create_player(peer_id: int, player_id: String) -> Player:
 
 	players.add_child(p)
 	connected_players[peer_id] = p
-	Persistance.persist.emit.call_deferred(p)
+	if persistent_identity:
+		Persistance.persist.emit.call_deferred(p)
 
 	return p
 
@@ -666,24 +680,39 @@ func _get_local_steam_id() -> int:
 
 
 ## Steam IDs survive peer reassignment; ENet peer IDs are only session-scoped identities.
+func _get_session_player_id(peer_id: int) -> String:
+	if _session_player_ids.has(peer_id):
+		return str(_session_player_ids[peer_id])
+	var random_bytes: PackedByteArray = Crypto.new().generate_random_bytes(16)
+	var player_id: String = "Session_%s_%s" % [peer_id, random_bytes.hex_encode()]
+	_session_player_ids[peer_id] = player_id
+	return player_id
+
+
 func _get_player_identity(peer_id: int) -> Dictionary:
 	var player_id: String
 	var display_name: String = "Player_%s" % peer_id
+	var persistent_identity: bool = false
 	if use_steam:
 		var steam_id: int = get_steam_id(peer_id)
 		if steam_id == 0 and peer_id == 1:
 			steam_id = _get_local_steam_id()
 		if steam_id == 0:
-			player_id = "SteamPeer_%s" % peer_id
+			player_id = _get_session_player_id(peer_id)
 		else:
+			persistent_identity = true
 			player_id = "Steam_%s" % steam_id
 			if Steam.isSteamRunning():
 				display_name = Steam.getFriendPersonaName(steam_id)
 				if display_name.is_empty():
 					display_name = "Player_%s" % peer_id
 	else:
-		player_id = "ENet_%s" % peer_id
-	return {"player_id": player_id, "display_name": display_name}
+		player_id = _get_session_player_id(peer_id)
+	return {
+		"player_id": player_id,
+		"display_name": display_name,
+		"persistent_identity": persistent_identity,
+	}
 
 
 ## peer_id from multiplayer_peer, 1 for host
@@ -692,7 +721,8 @@ func _on_peer_connected(peer_id: int=1) -> void:
 	var player_id: String = identity.player_id
 	var p: Player = players.get_node_or_null(player_id) as Player
 	if not p:
-		p = _create_player(peer_id, player_id)
+		p = _create_player(peer_id, player_id, identity.persistent_identity)
+	p.has_persistent_identity = identity.persistent_identity
 
 	for old_peer_id: Variant in connected_players.keys():
 		if connected_players[old_peer_id] == p:
@@ -720,7 +750,8 @@ func _on_peer_connected(peer_id: int=1) -> void:
 	c.player_name = identity.display_name
 	c._update_label()
 	Persistance.persist.emit(c)
-	Persistance.persist.emit(p)
+	if p.has_persistent_identity:
+		Persistance.persist.emit(p)
 
 	if peer_id == 1:
 		client.set_current_character(p.current_character_id)
@@ -737,9 +768,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	connected_players.erase(peer_id)
 	if not p or p.peer_id != peer_id:
 		return
+	_session_player_ids.erase(peer_id)
 
 	p.peer_id = 0
-	Persistance.persist.emit(p)
+	if p.has_persistent_identity:
+		Persistance.persist.emit(p)
 	var c: MarbleCharacter = world.characters.get_node_or_null(p.current_character_id) as MarbleCharacter
 	if not c:
 		return

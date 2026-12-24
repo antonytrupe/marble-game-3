@@ -62,6 +62,7 @@ func test_player_persistence_emits_confirmation_after_commit() -> void:
 	var player: Player = auto_free(Player.get_scene().instantiate())
 	add_child(player)
 	player.name = "PersistedClient"
+	player.has_persistent_identity = true
 	var persisted_entities: Array[Dictionary] = []
 	persistance.entity_persisted.connect(
 		func(entity_key: String, data: Dictionary) -> void:
