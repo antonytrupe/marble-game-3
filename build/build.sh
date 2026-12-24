@@ -139,11 +139,11 @@ build_steam() {
 }
 
 # --- MAIN EXECUTION ---
-echo "Running tests"
-if (cd .. && "$GODOT_BIN" --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode); then
-    echo "✅ Tests Passed"
+if TEST_OUTPUT=$(cd .. && "$GODOT_BIN" --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode 2>&1); then
+    :
 else
     TEST_EXIT_CODE=$?
+    printf '%s\n' "$TEST_OUTPUT" >&2
     if [ "$TEST_EXIT_CODE" -eq 101 ]; then
         echo "⚠️ Tests completed with orphan-node warnings."
     else
