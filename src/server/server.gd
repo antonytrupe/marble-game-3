@@ -258,7 +258,6 @@ func _switch_character(player: Player, target: MarbleCharacter) -> bool:
 	if not player.characters.has(target.name):
 		player.characters.append(target.name)
 	target.player_id = player.name
-	target.set_multiplayer_authority(player.peer_id)
 	if target.player_name.is_empty():
 		var current_character: MarbleCharacter = world.characters.get_node_or_null(
 				player.current_character_id) as MarbleCharacter
@@ -592,10 +591,11 @@ func _create_player(peer_id: int, player_id: String) -> Player:
 	var p: Player = Player.get_scene().instantiate()
 	p.peer_id = peer_id
 	p.name = player_id
-	var c: MarbleCharacter = _create_character(peer_id)
+	var c: MarbleCharacter = _create_character()
 	c.player_id = player_id
 	p.characters.append(c.name)
 	p.current_character_id = c.name
+	#c.set_multiplayer_authority(peer_id)
 
 	players.add_child(p)
 	connected_players[peer_id] = p
@@ -660,13 +660,12 @@ func _on_peer_connected(peer_id: int=1) -> void:
 				c = saved_character
 				break
 	if not c:
-		c = _create_character(peer_id)
+		c = _create_character()
 		p.characters.append(c.name)
 	p.current_character_id = c.name
 	if not p.characters.has(c.name):
 		p.characters.append(c.name)
 	c.player_id = p.name
-	c.set_multiplayer_authority(peer_id)
 	c.player_name = identity.display_name
 	c._update_label()
 	Persistance.persist.emit(c)
@@ -723,10 +722,9 @@ func _spawn_characters(count: int, center: Vector3) -> void:
 		c.position = _get_random_vector(1*count, center)
 
 
-func _create_character(authority_peer_id: int = 1) -> MarbleCharacter:
+func _create_character() -> MarbleCharacter:
 	#debug("_create_character")
 	var c: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
-	c.set_multiplayer_authority(authority_peer_id)
 	c.name = str(randi())
 	var rand_x: float = randf_range(-100, 100)
 	var rand_z: float = randf_range(-100, 100)

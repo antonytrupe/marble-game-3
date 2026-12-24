@@ -120,13 +120,6 @@ func test_only_current_character_persistence_is_reported() -> void:
 	assert_that(notices[0][0]).contains("CurrentCharacter")
 
 
-func test_create_character_assigns_multiplayer_authority() -> void:
-	_server.world = _world
-	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
-	var character: MarbleCharacter = _server._create_character(42)
-	assert_int(character.get_multiplayer_authority()).is_equal(42)
-
-
 # --- Tests for Steam/ENet networking changes ---
 
 func test_new_server_host_gets_and_selects_a_character() -> void:

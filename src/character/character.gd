@@ -116,8 +116,6 @@ func debug(...args: Array) -> void:
 
 #@rpc("call_local","authority")
 func action_add(action: Action) -> void:
-	if not is_server():
-		return
 	var last_action: Action
 	if not actions.is_empty():
 		last_action = actions.back()
@@ -131,37 +129,27 @@ func action_add(action: Action) -> void:
 
 #@rpc("any_peer","call_local")
 func action_remove(index: int = 0) -> void:
-	if not is_server():
-		return
 	actions.remove_at(index)
 	client.actions.update_actions()
 
 
 func action_repeat(index: int, toggled_on: bool) -> void:
-	if not is_server():
-		return
 	actions[index].repeat = toggled_on
 	if not actions[index].repeat:
 		actions[index].forever = false
 
 
 func action_reorder(from: int, to: int) -> void:
-	if not is_server():
-		return
 	var item: Action = actions.pop_at(from)
 	actions.insert(to, item)
 	client.actions.update_actions()
 
 
 func action_forever(index: int, toggled_on: bool) -> void:
-	if not is_server():
-		return
 	actions[index].forever = toggled_on
 
 
 func action_count_changed(index: int, count: int) -> void:
-	if not is_server():
-		return
 	actions[index].count = count
 
 
@@ -172,8 +160,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_server():
-		return
+	#if is_server():
 	age.age = age.age + delta * warp_speed
 	#@warning_ignore("narrowing_conversion")
 	var new_turn: int = int(age.age / MarbleAge.SECONDS_IN_TURN) + 1
@@ -192,21 +179,7 @@ func _physics_process(delta: float) -> void:
 
 
 func is_server() -> bool:
-	return multiplayer != null and multiplayer.is_server()
-
-
-func _is_authorized_character_rpc() -> bool:
-	var sender_id: int = multiplayer.get_remote_sender_id()
-	return is_server() and _is_authorized_rpc_sender(sender_id)
-
-
-func _is_authorized_rpc_sender(sender_id: int) -> bool:
-	return sender_id == 0 or sender_id == get_multiplayer_authority()
-
-
-func _is_server_rpc_source() -> bool:
-	var sender_id: int = multiplayer.get_remote_sender_id()
-	return (sender_id == 0 and is_server()) or sender_id == 1
+	return multiplayer.is_server()
 
 
 func get_target() -> Object:
@@ -237,8 +210,6 @@ func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
 
 
 func transfer(hand: INTERACT, items: Array, receiver: MarbleCharacter) -> bool:
-	if not is_server():
-		return false
 	_handle_drop(hand)
 	for item: Node in items:
 		receiver.receive_item(item)
@@ -246,8 +217,6 @@ func transfer(hand: INTERACT, items: Array, receiver: MarbleCharacter) -> bool:
 
 
 func receive_item(item: Node) -> void:
-	if not is_server():
-		return
 	var item_3d: Node3D = item as Node3D
 	if not item_3d:
 		return
@@ -272,8 +241,6 @@ func receive_item(item: Node) -> void:
 
 
 func pick_up(hand: INTERACT, entities: Array, collision_point: Vector3) -> bool:
-	if not is_server():
-		return false
 	#TODO pickup multiple things at once?!
 	for entity: Object in entities:
 		if entity is PhysicsBody3D:
@@ -326,7 +293,7 @@ func set_nonplayer_raycast_active(active: bool) -> void:
 ## client calls this. it does not run locally
 @rpc("any_peer")
 func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
-	if not _is_authorized_character_rpc() or hand not in [INTERACT.RIGHT, INTERACT.LEFT]:
+	if !is_server():
 		return
 
 	# NPC raycasts are normally disabled. Enable one only long enough to query
@@ -392,8 +359,6 @@ func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
 
 
 func _handle_drop(hand: INTERACT) -> void:
-	if not is_server():
-		return
 	if hand == INTERACT.RIGHT and right_inventory:
 		if right_inventory is RigidBody3D:
 			right_inventory.freeze = false
@@ -424,16 +389,12 @@ func _set_turn(value: int) -> void:
 
 
 func _set_max_health(value: float) -> void:
-	if is_inside_tree() and not is_server():
-		return
 	max_health = maxf(value, 1.0)
 	if health > max_health:
 		health = max_health
 
 
 func _set_health(value: float) -> void:
-	if is_inside_tree() and not is_server():
-		return
 	var previous_health: float = health
 	health = clampf(value, 0.0, max_health)
 	if is_equal_approx(previous_health, health):
@@ -446,7 +407,7 @@ func _set_health(value: float) -> void:
 
 ## Applies a non-negative amount of damage and returns the damage actually dealt.
 func take_damage(amount: float) -> float:
-	if not is_server() or amount <= 0.0 or not is_alive():
+	if amount <= 0.0 or not is_alive():
 		return 0.0
 	var previous_health: float = health
 	health -= amount
@@ -455,7 +416,7 @@ func take_damage(amount: float) -> float:
 
 ## Restores a non-negative amount of health and returns the health actually restored.
 func heal(amount: float) -> float:
-	if not is_server() or amount <= 0.0 or not is_alive():
+	if amount <= 0.0 or not is_alive():
 		return 0.0
 	var previous_health: float = health
 	health += amount
@@ -488,8 +449,8 @@ func calculate_warp() -> void:
 
 @rpc("any_peer", "call_local")
 func server_jump() -> void:
-	if not _is_authorized_character_rpc():
-		return
+	#if !is_server():
+	#return
 	if character.is_on_floor() and warp_speed <= MAX_CONTROLLED_WARP:
 		character.velocity.y = JUMP_VELOCITY * min(warp_speed, MAX_CONTROLLED_WARP)
 	elif flying:
@@ -498,8 +459,8 @@ func server_jump() -> void:
 
 @rpc("any_peer", "call_local")
 func server_fly() -> void:
-	if not _is_authorized_character_rpc():
-		return
+	#if !is_server():
+	#return
 	#stop flying
 	if flying:
 		flying = false
@@ -513,10 +474,8 @@ func server_fly() -> void:
 
 
 #this the function that runs on all the peers that only the server can call
-@rpc("any_peer", "call_local", "reliable", 1)
+@rpc("authority", "call_local", "reliable", 1)
 func chat_bubble(message: String) -> void:
-	if not _is_server_rpc_source():
-		return
 	var bubble: Bubble = CHAT_BUBBLE_SCENE.instantiate()
 	bubble.text = message
 	chat_bubbles.add_child(bubble)
@@ -524,8 +483,6 @@ func chat_bubble(message: String) -> void:
 
 #TODO make this take multiple turns
 func _start_turn(_turns: Array) -> void:
-	if not is_server():
-		return
 	#print('starting turn %.f'%turn)
 	self.standard_action = true
 	do_actions()
@@ -533,8 +490,6 @@ func _start_turn(_turns: Array) -> void:
 
 #this is called on the server
 func do_actions() -> void:
-	if not is_server():
-		return
 	if actions.size() > 0 and standard_action:
 		var a: Action = actions[0]
 		print(a.subject_verb.get_method())
@@ -553,16 +508,14 @@ func do_actions() -> void:
 
 @rpc("any_peer", "call_local")
 func server_set_mode(new_mode: int) -> void:
-	if not _is_authorized_character_rpc():
-		return
 	if new_mode in [MODE.WALK, MODE.HUSTLE, MODE.CROUCH, MODE.RUN]:
 		mode = new_mode as MODE
 
 
 @rpc("any_peer", "call_local")
 func server_move(d: Vector2) -> void:
-	if not _is_authorized_character_rpc() or not d.is_finite() or d.length_squared() > 1.0:
-		return
+	#if !is_server():
+	#return
 	var direction: Vector3 = (character.transform.basis.x * d.x + character.transform.basis.z * d.y).normalized()
 	var min_warp_speed: int = min(warp_speed, MAX_CONTROLLED_WARP)
 	var move_speed: float = mode * SPEED_MULTIPLIER * speed * min_warp_speed
@@ -585,7 +538,7 @@ func server_move(d: Vector2) -> void:
 
 @rpc("any_peer")
 func server_warp(value: int) -> void:
-	if not _is_authorized_character_rpc() or value < 1:
+	if !is_server():
 		return
 	warp_speed = value
 	Persistance.persist.emit(self)
@@ -598,8 +551,8 @@ func _set_warp_speed(w: int) -> void:
 
 @rpc("any_peer", "call_local")
 func server_turn(value: Vector2) -> void:
-	if not _is_authorized_character_rpc() or not value.is_finite():
-		return
+	#if !is_server():
+	#return
 	character.rotate_y(-value.x * .005)
 
 
