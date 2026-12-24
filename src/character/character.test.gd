@@ -157,8 +157,9 @@ func test_transfer_trinket_from_character_to_character() -> void:
 	add_child(trinket)
 	instance.right_inventory = trinket
 	assert_that(instance.right_inventory).is_equal(trinket)
-	var result: bool = instance.transfer(MarbleCharacter.INTERACT.RIGHT, [trinket], receiver)
-	assert_that(result).is_true()
+	var result: Dictionary = instance.transfer(MarbleCharacter.INTERACT.RIGHT, [trinket], receiver)
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([trinket])
 	assert_that(instance.right_inventory).is_null()
 	assert_that(receiver.right_inventory).is_equal(trinket)
 

@@ -190,7 +190,9 @@ func test_pick_up_is_available_only_for_pick_up_subjects() -> void:
 	assert_that(apple.get_subject_verbs()).is_empty()
 	assert_int(apple.get_object_verbs(["pick_up"]).size()).is_equal(1)
 	assert_that(apple.get_object_verbs(["other"])).is_empty()
-	assert_that(apple.pick_up(MarbleCharacter.INTERACT.RIGHT, [])).is_equal([apple])
+	var result: Dictionary = apple.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([apple])
 
 
 func test_calculate_warp_uses_closest_monument_or_default() -> void:

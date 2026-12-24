@@ -11,9 +11,13 @@ class ActionActor extends RefCounted:
 		name = actor_name
 		result = action_result
 
-	func perform(_hand: MarbleCharacter.INTERACT, _objects: Array) -> bool:
+	func perform(_hand: MarbleCharacter.INTERACT, _objects: Array) -> Dictionary:
 		calls += 1
-		return result
+		return Action.make_result(result, [self])
+
+	func perform_with_array_result(_hand: MarbleCharacter.INTERACT, _objects: Array) -> Array:
+		calls += 1
+		return [self]
 
 
 func test_do_invokes_all_verbs_and_returns_combined_result() -> void:
@@ -30,10 +34,70 @@ func test_do_invokes_all_verbs_and_returns_combined_result() -> void:
 		Callable(indirect_object, "perform")
 	)
 
-	assert_bool(action.do()).is_true()
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([subject, object, indirect_object])
 	assert_int(subject.calls).is_equal(1)
 	assert_int(object.calls).is_equal(1)
 	assert_int(indirect_object.calls).is_equal(1)
+
+
+func test_do_accepts_array_results_from_verbs() -> void:
+	var subject: ActionActor = ActionActor.new("subject")
+	var object: ActionActor = ActionActor.new("object")
+	var indirect_object: ActionActor = ActionActor.new("indirect")
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		subject,
+		Callable(subject, "perform_with_array_result"),
+		object,
+		Callable(object, "perform_with_array_result"),
+		indirect_object,
+		Callable(indirect_object, "perform_with_array_result")
+	)
+
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([subject, object, indirect_object])
+	assert_int(subject.calls).is_equal(1)
+	assert_int(object.calls).is_equal(1)
+	assert_int(indirect_object.calls).is_equal(1)
+
+
+func test_do_succeeds_without_an_indirect_object_verb() -> void:
+	var subject: ActionActor = ActionActor.new("subject")
+	var object: ActionActor = ActionActor.new("object")
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		subject,
+		Callable(subject, "perform"),
+		object,
+		Callable(object, "perform"),
+		null,
+		Callable()
+	)
+
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([subject, object])
+
+
+func test_do_returns_failure_when_a_verb_fails() -> void:
+	var subject: ActionActor = ActionActor.new("subject", false)
+	var object: ActionActor = ActionActor.new("object")
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		subject,
+		Callable(subject, "perform"),
+		object,
+		Callable(object, "perform"),
+		null,
+		Callable()
+	)
+
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_false()
+	assert_that(result["objects"]).is_equal([subject, object])
 
 
 func test_do_returns_false_when_subject_or_object_is_missing() -> void:
@@ -49,7 +113,9 @@ func test_do_returns_false_when_subject_or_object_is_missing() -> void:
 		Callable()
 	)
 
-	assert_bool(action.do()).is_false()
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_false()
+	assert_that(result["objects"]).is_empty()
 	assert_int(subject.calls).is_equal(0)
 	assert_int(object.calls).is_equal(0)
 

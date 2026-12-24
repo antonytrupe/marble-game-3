@@ -6,18 +6,21 @@ var AxeScene: PackedScene = load("res://src/axe/axe.tscn")
 
 func test_pick_up() -> void:
 	var instance: Axe = auto_free(AxeScene.instantiate())
-	var result: Array = instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
-	assert_that(result).is_equal([instance])
+	var result: Dictionary = instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([instance])
 
 func test_chop() -> void:
 	var instance: Axe = auto_free(AxeScene.instantiate())
-	var result: Array = instance.chop(MarbleCharacter.INTERACT.RIGHT, [])
-	assert_that(result).is_empty()
+	var result: Dictionary = instance.chop(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_empty()
 
 func test_transfer() -> void:
 	var instance: Axe = auto_free(AxeScene.instantiate())
-	var result: bool = instance.transfer(MarbleCharacter.INTERACT.RIGHT, [])
-	assert_that(result).is_true()
+	var result: Dictionary = instance.transfer(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_empty()
 
 func test_get_object_verbs() -> void:
 	var instance: Axe = auto_free(AxeScene.instantiate())

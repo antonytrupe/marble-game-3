@@ -7,7 +7,9 @@ func test_cant_is_sawable_and_pick_upable_when_subject_supports_them() -> void:
 	assert_int(cant.get_object_verbs(["saw"]).size()).is_equal(1)
 	assert_int(cant.get_object_verbs(["pick_up"]).size()).is_equal(1)
 	assert_that(cant.get_object_verbs(["chop"])).is_empty()
-	assert_that(cant.pick_up(MarbleCharacter.INTERACT.RIGHT, [])).is_equal([cant])
+	var result: Dictionary = cant.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([cant])
 
 
 func test_load_pre_ready_restores_transform() -> void:

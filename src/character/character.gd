@@ -216,11 +216,11 @@ func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
 	return verbs
 
 
-func transfer(hand: INTERACT, items: Array, receiver: MarbleCharacter) -> bool:
+func transfer(hand: INTERACT, items: Array, receiver: MarbleCharacter) -> Dictionary:
 	_handle_drop(hand)
 	for item: Node in items:
 		receiver.receive_item(item)
-	return true
+	return Action.make_result(true, items)
 
 
 func receive_item(item: Node) -> void:
@@ -247,7 +247,7 @@ func receive_item(item: Node) -> void:
 		#item.global_position = character.global_position + character.transform.basis.z * -1.0
 
 
-func pick_up(hand: INTERACT, entities: Array, collision_point: Vector3) -> bool:
+func pick_up(hand: INTERACT, entities: Array, collision_point: Vector3) -> Dictionary:
 	#TODO pickup multiple things at once?!
 	for entity: Object in entities:
 		if entity is PhysicsBody3D:
@@ -272,8 +272,8 @@ func pick_up(hand: INTERACT, entities: Array, collision_point: Vector3) -> bool:
 			hand_marker.set_deferred("node_b", entity.get_path())
 			raycast.add_exception(entity)
 
-			return true
-	return false
+			return Action.make_result(true, [entity])
+	return Action.make_result(false)
 
 
 func force_raycast_update() -> void:

@@ -9,15 +9,15 @@ static func get_scene() -> PackedScene:
 @onready var marble_item: MarbleItem = $MarbleItem
 
 
-func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
-	return [self]
+func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
+	return Action.make_result(true, [self])
 
 
-func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
-	return []
+func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
+	return Action.make_result(true)
 
-func transfer(_hand: MarbleCharacter.INTERACT, _o: Array) -> bool:
-	return true
+func transfer(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
+	return Action.make_result(true)
 
 
 func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:

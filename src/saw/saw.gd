@@ -15,12 +15,12 @@ func get_subject_verbs() -> Array[Callable]:
 	return [saw]
 
 
-func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
-	return [self]
+func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
+	return Action.make_result(true, [self])
 
 
-func saw(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
-	return []
+func saw(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
+	return Action.make_result(true)
 
 
 #don't reference @onready vars

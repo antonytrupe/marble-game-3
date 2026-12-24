@@ -45,13 +45,13 @@ enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/gduni
 [gdunit4]
 
 settings/test/test_lookup_folder="src"
-settings/test/project_settings_auto_save=false
 ui/toolbar/run_overall=true
 settings/test/flaky_max_retries=0
 settings/test/rerun_until_failure_retries=1
 settings/test/test_suite_naming_convention=1
 ui/inspector/tree_sort_mode=3
 settings/test/test_suite_file_name_suffix=".test"
+settings/test/project_settings_auto_save=false
 hooks/session_hooks=Dictionary[String, bool]({
 "res://addons/gdunit4_coverage/GdUnit4CoverageTestSessionHook.gd": true
 })

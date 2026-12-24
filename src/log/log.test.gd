@@ -62,7 +62,9 @@ func test_get_object_verbs_returns_requested_verbs_only() -> void:
 func test_pick_up_returns_the_log() -> void:
 	var instance: MarbleLog = auto_free(LOG_SCENE.instantiate())
 
-	assert_that(instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [])).is_equal([instance])
+	var result: Dictionary = instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([instance])
 
 
 func test_get_data_includes_log_state() -> void:
@@ -142,10 +144,11 @@ func test_saw_spawns_cant_and_deletes_persisted_log() -> void:
 	Persistance.delete.connect(listener)
 	var expected_key: String = Persistance.get_entity_key_for(instance)
 
-	var result: Array = instance.saw(MarbleCharacter.INTERACT.RIGHT, [])
+	var result: Dictionary = instance.saw(MarbleCharacter.INTERACT.RIGHT, [])
 
 	Persistance.delete.disconnect(listener)
-	assert_that(result).is_empty()
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_empty()
 	assert_bool(instance.is_queued_for_deletion()).is_true()
 	assert_that(deleted_keys).is_equal([expected_key])
 	verify(instance.server).spawn_cant(instance.transform, instance.scale.x)

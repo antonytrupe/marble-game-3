@@ -9,8 +9,8 @@ func debug(...args: Array) -> void:
 	Debug.debug.emit(args)
 
 
-func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
-	return [self]
+func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
+	return Action.make_result(true, [self])
 
 
 func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
@@ -22,13 +22,13 @@ func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
 	return verbs
 
 
-func saw(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
+func saw(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	debug('log saw')
 	server.spawn_board(transform, scale.x)
 	var entity_key: String = Persistance.get_entity_key_for(self)
 	queue_free()
 	Persistance.delete.emit(entity_key)
-	return []
+	return Action.make_result(true)
 
 
 func load_pre_ready(data: Dictionary) -> void:

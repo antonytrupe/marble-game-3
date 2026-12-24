@@ -7,8 +7,12 @@ func test_saw_is_a_subject_verb_and_pick_up_is_a_conditional_object_verb() -> vo
 	assert_that(saw.get_subject_verbs().map(func(verb: Callable) -> String: return verb.get_method())).contains("saw")
 	assert_int(saw.get_object_verbs(["pick_up"]).size()).is_equal(1)
 	assert_that(saw.get_object_verbs(["chop"])).is_empty()
-	assert_that(saw.pick_up(MarbleCharacter.INTERACT.LEFT, [])).is_equal([saw])
-	assert_that(saw.saw(MarbleCharacter.INTERACT.LEFT, [])).is_empty()
+	var pick_up_result: Dictionary = saw.pick_up(MarbleCharacter.INTERACT.LEFT, [])
+	assert_bool(pick_up_result["success"]).is_true()
+	assert_that(pick_up_result["objects"]).is_equal([saw])
+	var saw_result: Dictionary = saw.saw(MarbleCharacter.INTERACT.LEFT, [])
+	assert_bool(saw_result["success"]).is_true()
+	assert_that(saw_result["objects"]).is_empty()
 
 
 func test_load_pre_ready_restores_transform() -> void:

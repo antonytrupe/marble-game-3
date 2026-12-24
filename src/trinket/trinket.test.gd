@@ -12,8 +12,9 @@ func test_get_subject_verbs() -> void:
 
 func test_transfer() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())
-	var result: bool = instance.transfer(MarbleCharacter.INTERACT.RIGHT, [])
-	assert_that(result).is_true()
+	var result: Dictionary = instance.transfer(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_empty()
 
 func test_get_object_verbs() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())
@@ -29,8 +30,9 @@ func test_get_object_verbs() -> void:
 
 func test_pick_up() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())
-	var result: Array = instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
-	assert_that(result).is_equal([instance])
+	var result: Dictionary = instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
+	assert_bool(result["success"]).is_true()
+	assert_that(result["objects"]).is_equal([instance])
 
 func test_get_data() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())

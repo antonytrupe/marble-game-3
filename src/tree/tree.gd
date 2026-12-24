@@ -89,7 +89,7 @@ func _set_chop_stage(v: int) -> void:
 		meshes[chop_stage].visible = true
 
 
-func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
+func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	#print('tree chop')
 	# The number of chops depends on the size of the tree.
 	var min_chops: float = 1.0
@@ -113,7 +113,7 @@ func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Array:
 		var entity_key: String = Persistance.get_entity_key_for(self)
 		queue_free()
 		Persistance.delete.emit(entity_key)
-	return []
+	return Action.make_result(true)
 
 
 func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:

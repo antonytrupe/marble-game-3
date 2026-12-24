@@ -39,14 +39,38 @@ func equals(other: Action) -> bool:
 # self.count == other.count and \
 
 
-func do() -> bool:
+func do() -> Dictionary:
 	if not subject or not object:
 		print()
-		return false
+		return make_result(false)
 	print("%s %s %s" % [subject.name, subject_verb.get_method(), object.name])
-	var s:bool = subject_verb.call(hand, [object])
-	var o:bool = object_verb.call(hand, [subject])
-	var i:bool
+	var s: Dictionary = _normalize_verb_result(subject_verb.call(hand, [object]))
+	var o: Dictionary = _normalize_verb_result(object_verb.call(hand, [subject]))
+	var i: Dictionary = make_result(true)
 	if indirect_object_verb:
-		i = indirect_object_verb.call(hand, [])
-	return s and o and i
+		i = _normalize_verb_result(indirect_object_verb.call(hand, []))
+	var objects: Array = []
+	objects.append_array(s["objects"])
+	objects.append_array(o["objects"])
+	objects.append_array(i["objects"])
+	return make_result(s["success"] and o["success"] and i["success"], objects)
+
+
+static func make_result(success: bool, objects: Array = []) -> Dictionary:
+	return {"success": success, "objects": objects}
+
+
+func _normalize_verb_result(result: Variant) -> Dictionary:
+	if result is Dictionary:
+		var success: bool = true
+		if result.get("success") is bool:
+			success = result["success"]
+		var objects: Array = []
+		if result.get("objects") is Array:
+			objects = result["objects"]
+		return make_result(success, objects)
+	if result is Array:
+		return make_result(true, result)
+	if result is bool:
+		return make_result(result)
+	return make_result(true)
