@@ -17,33 +17,16 @@ Marble Game 3 is a multiplayer survival game that combines resource gathering, c
 
 ## Prerequisites
 
-- [Godot 4.8](https://godotengine.org/) (with .NET support)
+- Godot 4.8 with .NET support, available as `godot-mono` in `PATH` (or set `GODOT_BIN` for the shell build)
 - [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Steamworks SDK](https://partner.steamgames.com/) (optional for development, required for Steam features)
+- SteamCMD and an account with permission to publish this app (required for release builds)
 - [Jolt Physics](https://github.com/godot-jolt/godot-jolt) (Godot plugin)
-
-### Installing Godot via Scoop (Windows)
-
-```powershell
-scoop bucket add extras
-scoop install godot-mono
-```
-
-For an existing Scoop installation, update it with `scoop update godot-mono`.
 
 ## Setup
 
-1.  **Godot Editor**: Install the export templates matching the Godot .NET version selected by `GODOT_BIN` (**Editor > Manage Export Templates**).
-2.  **Steam Integration (optional)**: Install the [Steamworks SDK](https://partner.steamgames.com/) for Steam features. Steam publishing also requires SteamCMD and a Steam account with permission to publish this app; configure it when running the build as described below.
-3.  **Build environment**: Install Git for Windows to get Git Bash. Clear any stale `GODOT_BIN` value so the build script can find Godot from `PATH`:
-    ```bash
-    unset GODOT_BIN
-    ```
-    For a Scoop installation, you can explicitly select and verify its Godot .NET shim:
-    ```bash
-    export GODOT_BIN="$(command -v godot-mono.exe)"
-    test -x "$GODOT_BIN" && "$GODOT_BIN" --version
-    ```
+1. **Godot export templates**: Install the templates matching your Godot version in **Editor > Manage Export Templates**.
+2. **Steam integration (optional)**: Install the [Steamworks SDK](https://partner.steamgames.com/) for Steam features. Steam publishing also requires SteamCMD and an account with permission to publish this app.
 
 ## Running the Game
 
@@ -59,7 +42,7 @@ For an existing Scoop installation, update it with `scoop update godot-mono`.
 To run the game (or multiple instances for testing) from the command line:
 
 ```powershell
-& $env:GODOT_BIN --path .
+godot-mono --path .
 ```
 
 ## Testing
@@ -68,15 +51,15 @@ The project uses [GdUnit4](https://github.com/Mike-Exner/gdUnit4) for testing.
 
 ### Running Tests via CLI
 
-Set `GODOT_BIN` to the Godot .NET console executable, then run the GdUnit4 runner from the project root. For example, in PowerShell:
+Run the GdUnit4 runner from the project root in PowerShell:
 
 ```powershell
-& $env:GODOT_BIN --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode
+godot-mono --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://src -c --ignoreHeadlessMode
 ```
 
 The `--ignoreHeadlessMode` option bypasses GdUnit4's headless-mode guard; tests that require UI input may not work correctly in headless mode. To run tests for a specific directory, replace `res://src` with its path, for example `res://src/axe`.
 
-Use the direct command above for routine test runs. The bundled `runtest.cmd` and `runtest.sh` helpers add a separate `dotnet build --debug` and start Godot with its debugger; `build/build.sh` uses the direct headless runner to avoid that extra work.
+The build script runs this same headless test command before exporting the game.
 
 ### Running Tests with Coverage
 
@@ -90,31 +73,32 @@ These HTML reports summarize test results; they do not contain code coverage. Co
 
 ## Building and Deploying
 
-The repository includes a manually run build script, `build/build.sh`; there is no configured CI workflow. Run it from the project root in Git Bash (or another Bash environment). It requires Godot 4.8, using a compatible `GODOT_BIN` environment variable if set or searching `PATH` for a Godot 4.8 executable. Older versions are skipped; if no compatible executable is found, the script stops before running tests or exports. Clear stale overrides with `unset GODOT_BIN` or set `GODOT_BIN` explicitly to the Godot 4.8 executable.
+Run the release build from the project root in Windows PowerShell:
 
-```bash
-cd /path/to/marble-game-3
-./build/build.sh
+```powershell
+.\build\build.ps1
 ```
 
-The script runs the GdUnit4 tests first; a test failure stops the build. After tests pass, it exports all three presets:
+The build runs tests, exports the Windows, Linux, and macOS presets, then publishes to Steam by default. Set `STEAMCMD` to the SteamCMD executable before running it:
+
+```powershell
+$env:STEAMCMD = 'C:\path\to\steamcmd.exe'
+.\build\build.ps1
+```
+
+The Windows PowerShell workflow uses a standard Windows filesystem; no POSIX filesystem is required. To export without publishing, run `.\build\build.ps1 -SkipSteamPublish`. The macOS app bundle stays in the existing Steam depot layout, though Windows exports may still warn that Unix executable permissions or framework symlinks cannot be preserved.
+
+The exported files are:
 
 - Windows: `build/godot/exports/win-64/marblegame.exe`
 - Linux: `build/godot/exports/linux-x64/marblegame.x86_64`
 - macOS: `build/godot/exports/macOS/marblegame.app`
 
-Tests run before export, but the desktop presets exclude `.test.gd` suites and their UID sidecars, `src/test_*` fixtures, the GdUnit4/coverage and unused tile-instances addons, test reports, previous build outputs, and unreferenced marketing artwork from game packages.
+The desktop presets exclude `.test.gd` suites and their UID sidecars, `src/test_*` fixtures, the GdUnit4/coverage and unused tile-instances addons, test reports, previous build outputs, and unreferenced marketing artwork from game packages.
 
 The macOS export is unsigned and not notarized; sign and notarize it on macOS before public distribution.
 
-These export files are ignored by Git. To publish to Steam as well, set `STEAMCMD` in the same Git Bash session to the SteamCMD executable and run the script:
-
-```bash
-export STEAMCMD="/c/path/to/steamcmd.exe"
-./build/build.sh
-```
-
-With `STEAMCMD` set, the script increments `build_number.txt` after tests pass, creates the exports, and uploads using `build/steam/playtest_app.vdf`. That configuration targets the `unstable` Steam branch for app `4041750`; verify the branch and account permissions before publishing. The script currently logs in as `marble_game_developer`, so SteamCMD must be able to authenticate that account. If `STEAMCMD` is not set, tests and exports still run, but Steam publishing is skipped.
+These export files are ignored by Git. Publishing increments `build_number.txt` and uploads using `build/steam/playtest_app.vdf`. That configuration targets the `unstable` Steam branch for app `4041750`; verify the branch and account permissions before publishing. SteamCMD must be able to authenticate the `marble_game_developer` account.
 
 ## Project Structure
 

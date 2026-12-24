@@ -203,6 +203,19 @@ func get_remote_sender_id()->int:
 	return multiplayer.get_remote_sender_id()
 
 
+@rpc("any_peer", "call_remote", "reliable")
+func request_current_character() -> void:
+	if not multiplayer.is_server():
+		return
+
+	var peer_id: int = get_remote_sender_id()
+	var player: Player = connected_players.get(peer_id) as Player
+	if not player or player.peer_id != peer_id or player.current_character_id.is_empty():
+		return
+
+	client.set_current_character.rpc_id(peer_id, player.current_character_id)
+
+
 @rpc("any_peer", "call_local")
 func chat(message: String) -> void:
 	debug(message)

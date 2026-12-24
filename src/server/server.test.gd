@@ -194,6 +194,33 @@ func test_on_peer_connected_enet_player_id_format() -> void:
 	assert_int(player.peer_id).is_equal(1)
 
 
+func test_current_character_request_answers_for_requesting_player() -> void:
+	var peer_id: int = 2
+	var player: Player = Player.new()
+	_server.players.add_child(player)
+	player.peer_id = peer_id
+	player.current_character_id = "CurrentCharacter"
+	_server.connected_players[peer_id] = player
+	var client: Client = mock(Client)
+	_server.client = client
+	do_return(peer_id).on(_server).get_remote_sender_id()
+
+	_server.request_current_character()
+
+	verify(client).set_current_character.rpc_id(peer_id, player.current_character_id)
+
+
+func test_current_character_request_ignores_unmapped_peer() -> void:
+	var peer_id: int = 2
+	var client: Client = mock(Client)
+	_server.client = client
+	do_return(peer_id).on(_server).get_remote_sender_id()
+
+	_server.request_current_character()
+
+	verify_no_interactions(client)
+
+
 func test_on_peer_connected_enet_sets_friend_name() -> void:
 	_server.use_steam = false
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
