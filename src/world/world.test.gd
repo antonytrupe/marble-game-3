@@ -21,6 +21,22 @@ func after_test() -> void:
 		_game.free()
 
 
+func _create_stub_world() -> StubWorld:
+	_game = Node.new()
+	_game.name = "Game"
+	get_tree().root.add_child(_game)
+	var world: StubWorld = StubWorld.new()
+	world.name = "World"
+	for container_name: String in ["Characters", "Flora", "Fauna", "WarpMonuments", "Items", "Terra"]:
+		var container: Node3D = Node3D.new()
+		container.name = container_name
+		container.unique_name_in_owner = true
+		world.add_child(container)
+		container.owner = world
+	_game.add_child(world)
+	return world
+
+
 func test_get_ground_y() -> void:
 	# Verify get_ground_y returns the floor collision height
 	var world_scene: PackedScene = preload("res://src/world/world.tscn")
@@ -37,14 +53,38 @@ func test_get_ground_y() -> void:
 	assert_float(y).is_equal_approx(23.139923,.00001)
 
 
-func test_underworld_raiser_sets_each_node_to_ground_height() -> void:
-	var world: StubWorld = auto_free(StubWorld.new())
-	var first_node: Node3D = auto_free(Node3D.new())
-	var second_node: Node3D = auto_free(Node3D.new())
+func test_underworld_raiser_only_moves_nodes_below_ground() -> void:
+	var world: StubWorld = _create_stub_world()
+	var first_node: Node3D = Node3D.new()
+	var second_node: Node3D = Node3D.new()
+	world.items.add_child(first_node)
+	world.items.add_child(second_node)
 	first_node.position = Vector3(1.0, -10.0, 2.0)
 	second_node.position = Vector3(-3.0, 20.0, 7.0)
 
 	world.underworld_raiser([first_node, second_node])
 
 	assert_float(first_node.position.y).is_equal(4.5)
-	assert_float(second_node.position.y).is_equal(4.5)
+	assert_float(second_node.position.y).is_equal(20.0)
+
+
+func test_physics_process_recovers_objects_in_all_world_containers() -> void:
+	var world: StubWorld = _create_stub_world()
+
+	var fallen_nodes: Array[Node3D] = []
+	for container: Node in [world.characters, world.flora, world.fauna, world.warp_monuments, world.items, world.terra]:
+		var fallen_node: Node3D
+		if container == world.terra:
+			fallen_node = RigidBody3D.new()
+			(fallen_node as RigidBody3D).linear_velocity = Vector3.DOWN * 5.0
+		else:
+			fallen_node = Node3D.new()
+		container.add_child(fallen_node)
+		fallen_node.global_position = Vector3(1.0, -10.0, 2.0)
+		fallen_nodes.append(fallen_node)
+
+	world._physics_process(1.0)
+
+	for fallen_node: Node3D in fallen_nodes:
+		assert_float(fallen_node.global_position.y).is_equal(4.5)
+	assert_that((fallen_nodes.back() as RigidBody3D).linear_velocity).is_equal(Vector3.ZERO)

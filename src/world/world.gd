@@ -1,12 +1,32 @@
 class_name World
 extends Node3D
 
+const UNDERWORLD_CHECK_INTERVAL: float = 0.5
+
 @onready var characters: Node = %Characters
 @onready var flora: Node = %Flora
 @onready var fauna: Node = %Fauna
 @onready var terra: Node = %Terra
 @onready var warp_monuments: Node = %WarpMonuments
 @onready var items: Node3D = $Items
+
+var _underworld_check_elapsed: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if not visible:
+		return
+
+	_underworld_check_elapsed += delta
+	if _underworld_check_elapsed < UNDERWORLD_CHECK_INTERVAL:
+		return
+	_underworld_check_elapsed = 0.0
+	_check_underworld()
+
+
+func _check_underworld() -> void:
+	for container: Node in [characters, flora, fauna, warp_monuments, items, terra]:
+		underworld_raiser(container.get_children())
 
 
 func _notification(what: int) -> void:
@@ -27,8 +47,21 @@ func get_ground_y(x: float, z: float) -> float:
 
 
 func underworld_raiser(nodes: Array) -> void:
-	#	warp monuments
 	for n: Node3D in nodes:
-		var y: float = get_ground_y(n.position.x, n.position.z)
-		#print("%s y:%s" % [n.name, y])
-		n.position.y = y
+		if is_inside_tree() and n.get_multiplayer_authority() != multiplayer.get_unique_id():
+			continue
+
+		var node_position: Vector3 = n.global_position
+		var ground_y: float = get_ground_y(node_position.x, node_position.z)
+		if node_position.y >= ground_y:
+			continue
+
+		node_position.y = ground_y
+		n.global_position = node_position
+		if n is RigidBody3D:
+			var rigid_body: RigidBody3D = n as RigidBody3D
+			rigid_body.linear_velocity = Vector3.ZERO
+			rigid_body.angular_velocity = Vector3.ZERO
+		elif n is CharacterBody3D:
+			var character_body: CharacterBody3D = n as CharacterBody3D
+			character_body.velocity = Vector3.ZERO
