@@ -23,7 +23,7 @@ func _free_flora_children() -> void:
 func test_spawn_trees_avoids_overlap() -> void:
 	var existing_tree: MarbleTree = MarbleTree.new()
 	existing_tree.position = Vector3(0, 0, 0)
-	existing_tree.scale = Vector3(1, 1, 1)
+	existing_tree.tree_size = 1.0
 	_server.world.flora.add_child(existing_tree)
 	_server._spawn_trees(10, Vector3(0, 0, 0))
 

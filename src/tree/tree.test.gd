@@ -39,13 +39,22 @@ func _create_tree() -> MarbleTree:
 	return tree
 
 
+func test_tree_size_is_configured_for_replication_instead_of_body_scale() -> void:
+	var tree_scene: PackedScene = load("res://src/tree/tree.tscn")
+	var tree: MarbleTree = auto_free(tree_scene.instantiate())
+	var synchronizer: MultiplayerSynchronizer = tree.get_node("MultiplayerSynchronizer")
+
+	assert_bool(synchronizer.replication_config.has_property(NodePath(".:tree_size"))).is_true()
+	assert_bool(synchronizer.replication_config.has_property(NodePath(".:scale"))).is_false()
+
+
 func test_chop_progress_scales_with_tree_size() -> void:
 	var tree: MarbleTree = auto_free(MarbleTree.new())
 	var meshes: Array[MeshInstance3D] = []
 	for _i: int in range(11):
 		meshes.append(auto_free(MeshInstance3D.new()))
 	tree.meshes = meshes
-	tree.scale = Vector3.ONE * 0.5
+	tree.tree_size = 0.5
 
 	tree.chop(MarbleCharacter.INTERACT.RIGHT, [])
 	tree.chop(MarbleCharacter.INTERACT.RIGHT, [])
@@ -60,16 +69,40 @@ func test_chop_progress_is_available_only_as_an_object_verb() -> void:
 	assert_that(tree.get_object_verbs(["pick_up"])).is_empty()
 
 
-func test_ready_updates_visual_scale_and_chop_stage_visibility() -> void:
+func test_ready_updates_tree_size_collisions_and_chop_stage_visibility() -> void:
 	var tree: MarbleTree = _create_tree()
 	tree.age.age = tree.maturity / 2.0
 	tree.update_visuals()
 	tree.chop_stage = 2
 
-	assert_that(tree.scale).is_equal(Vector3.ONE * 0.5)
+	assert_that(tree.scale).is_equal(Vector3.ONE)
+	assert_that(tree.tree_visuals.scale).is_equal(Vector3.ONE * 0.5)
+	var trunk_shape: CylinderShape3D = tree.trunk_collision.shape as CylinderShape3D
+	assert_float(trunk_shape.height).is_equal_approx(5.0, 0.0001)
+	assert_float(trunk_shape.radius).is_equal_approx(0.5, 0.0001)
+	assert_float(tree.trunk_collision.position.y).is_equal_approx(2.5, 0.0001)
+	var warp_shape: SphereShape3D = tree.warp_detector_collision.shape as SphereShape3D
+	assert_float(warp_shape.radius).is_equal_approx(0.475, 0.0001)
 	assert_bool(tree.meshes[1].visible).is_false()
 	assert_bool(tree.meshes[2].visible).is_true()
 	assert_str(tree.label_3d.text).is_equal("Age:%.f\nWarp:%.f\nScale:%.2f" % [tree.age.age, tree.warp_speed, 0.5])
+
+
+func test_tree_size_changes_do_not_leak_between_instances() -> void:
+	var tree: MarbleTree = _create_tree()
+	var tree_scene: PackedScene = load("res://src/tree/tree.tscn")
+	var other_tree: MarbleTree = tree_scene.instantiate()
+	_world.flora.add_child(other_tree)
+	other_tree.age.age = other_tree.maturity
+	other_tree.update_visuals()
+
+	tree.tree_size = 0.5
+
+	var other_trunk_shape: CylinderShape3D = other_tree.trunk_collision.shape as CylinderShape3D
+	var other_warp_shape: SphereShape3D = other_tree.warp_detector_collision.shape as SphereShape3D
+	assert_float(other_trunk_shape.height).is_equal_approx(10.0, 0.0001)
+	assert_float(other_warp_shape.radius).is_equal_approx(0.95, 0.0001)
+	assert_that(other_tree.tree_visuals.scale).is_equal(Vector3.ONE)
 
 
 func test_growth_timeout_advances_age_and_turn_and_mature_tree_skips_non_march_growth() -> void:
@@ -105,10 +138,12 @@ func test_persistence_round_trip_restores_tree_state() -> void:
 	assert_float(data.warp_speed).is_equal(4.0)
 	assert_int(data.chop_stage).is_equal(3)
 
-	tree.load_pre_ready({"transform": var_to_str(Transform3D.IDENTITY)})
+	var old_scaled_transform: Transform3D = Transform3D(Basis.from_scale(Vector3.ONE * 0.5), Vector3.ZERO)
+	tree.load_pre_ready({"transform": var_to_str(old_scaled_transform)})
 	tree.load_post_ready({"age": 10.0, "warp_speed": 8.0, "turn": 2, "chop_stage": 1, "apples": []})
 	assert_that(tree.transform.origin).is_equal(Vector3.ZERO)
-	assert_that(tree.scale).is_equal(Vector3.ONE * 0.01)
+	assert_that(tree.scale).is_equal(Vector3.ONE)
+	assert_that(tree.tree_visuals.scale).is_equal(Vector3.ONE * 0.01)
 	assert_float(tree.age.age).is_equal(10.0)
 	assert_float(tree.warp_speed).is_equal(8.0)
 	assert_int(tree.turn).is_equal(2)

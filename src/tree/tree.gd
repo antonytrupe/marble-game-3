@@ -7,32 +7,49 @@ const SCENE: PackedScene = preload("res://src/tree/tree.tscn")
 
 @export var maturity: int = MarbleAge.SECONDS_IN_YEAR * 8
 @export var warp_speed: float = 1
+@export_range(0.01, 1.0, 0.001) var tree_size: float = 1.0:
+	set = _set_tree_size
 @export_range(0, 1) var chop_progress: float = 0
 @export var chop_stage: int = 0:
 	set = _set_chop_stage
 
 var turn: int = 0
 var apples: Array = []
+var _base_trunk_height: float
+var _base_trunk_radius: float
+var _base_trunk_collision_y: float
+var _base_warp_detector_radius: float
+var _base_highlight_y: float
 
 @onready var meshes: Array[MeshInstance3D] = [
 	%TrunkMesh0, %TrunkMesh1, %TrunkMesh2, %TrunkMesh3, %TrunkMesh4, %TrunkMesh5,
 	%TrunkMesh6, %TrunkMesh7, %TrunkMesh8, %TrunkMesh9, %TrunkMesh10,
 	]
 @onready var age: MarbleAge = %MarbleAge
+@onready var tree_visuals: Node3D = %TreeVisuals
 @onready var warp_detector: WarpDetector = $WarpDetectorArea3D
-@onready var label_3d: Label3D = $Label3D
+@onready var warp_detector_collision: CollisionShape3D = $WarpDetectorArea3D/WarpDetectorCollisionShape3D
+@onready var label_3d: Label3D = %Label3D
 @onready var flora: Node = $/root/Game/World/Flora
 @onready var left_leaves: MeshInstance3D = %LeftLeaves
 @onready var front_leaves: MeshInstance3D = %FrontLeaves
 @onready var right_leaves: MeshInstance3D = %RightLeaves
 @onready var back_leaves: MeshInstance3D = %BackLeaves
 @onready var trunk_collision: CollisionShape3D = %TrunkCollision
+@onready var highlight_mesh: MeshInstance3D = %HighlightMeshInstance3D
 @onready var server: Server = $/root/Game/Server
 @onready var world: World = $/root/Game/World
 @onready var growth_timer: Timer = $GrowthTimer
 
 
 func _ready() -> void:
+	var trunk_shape: CylinderShape3D = trunk_collision.shape as CylinderShape3D
+	var warp_shape: SphereShape3D = warp_detector_collision.shape as SphereShape3D
+	_base_trunk_height = trunk_shape.height
+	_base_trunk_radius = trunk_shape.radius
+	_base_trunk_collision_y = trunk_collision.position.y
+	_base_warp_detector_radius = warp_shape.radius
+	_base_highlight_y = highlight_mesh.position.y
 	# The growth timer handles age updates on the server to avoid running logic every frame.
 	if is_server():
 		growth_timer.timeout.connect(_on_growth_timer_timeout)
@@ -45,13 +62,30 @@ func _ready() -> void:
 func update_visuals() -> void:
 	var r: float = float(age.age) / float(maturity)
 	var s: float = clampf(r, .01, 1.0)
-	# WARNING: Scaling a physics body is not ideal for performance.
-	# This forces a rebuild of the physics shape. This should be called infrequently.
-	# For better performance, consider using different-sized models instead of scaling.
-	var new_scale :Vector3= Vector3(s, s, s)
-	if not scale.is_equal_approx(new_scale):
-		scale = new_scale
-	label_3d.text = "Age:%.f\nWarp:%.f\nScale:%.2f" % [age.age, warp_speed, scale.x]
+	tree_size = s
+	label_3d.text = "Age:%.f\nWarp:%.f\nScale:%.2f" % [age.age, warp_speed, tree_size]
+
+
+func _set_tree_size(value: float) -> void:
+	var new_size: float = clampf(value, 0.01, 1.0)
+	if is_equal_approx(tree_size, new_size):
+		return
+	tree_size = new_size
+	if is_node_ready():
+		_apply_tree_size()
+
+
+func _apply_tree_size() -> void:
+	var size_vector: Vector3 = Vector3.ONE * tree_size
+	tree_visuals.scale = size_vector
+	var trunk_shape: CylinderShape3D = trunk_collision.shape as CylinderShape3D
+	trunk_collision.position.y = _base_trunk_collision_y * tree_size
+	trunk_shape.height = _base_trunk_height * tree_size
+	trunk_shape.radius = _base_trunk_radius * tree_size
+	var warp_shape: SphereShape3D = warp_detector_collision.shape as SphereShape3D
+	warp_shape.radius = _base_warp_detector_radius * tree_size
+	highlight_mesh.position.y = _base_highlight_y * tree_size
+	highlight_mesh.scale = size_vector
 
 
 func _on_growth_timer_timeout() -> void:
@@ -94,7 +128,7 @@ func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	# The number of chops depends on the size of the tree.
 	var min_chops: float = 1.0
 	var max_chops: float = 40.0
-	var total_chops: float = lerp(min_chops, max_chops, scale.x)
+	var total_chops: float = lerp(min_chops, max_chops, tree_size)
 	chop_progress += 1.0 / total_chops
 
 	chop_progress = clampf(chop_progress, 0.0, 1.0)
@@ -104,9 +138,9 @@ func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 
 	if chop_stage >= meshes.size():
 		#spawn stump and log
-		server.spawn_stump(position, scale.x)
-		server.spawn_log(position + Vector3(0, 1, 0) * scale.x, scale.x)
-		#l.log_scale=scale.x
+		server.spawn_stump(position, tree_size)
+		server.spawn_log(position + Vector3(0, 1, 0) * tree_size, tree_size)
+		#l.log_scale=tree_size
 
 		for apple: Apple3D in apples:
 			apple.fall()
@@ -129,6 +163,7 @@ func _add_apple() -> void:
 	var y: float = randf_range(-1.0, 1.0)
 	var z: float = randf_range(-1.0, 1.0)
 	var p: Vector3 = Vector3(x, y, z).normalized()
+	var leaf_radius: float = left_leaves.mesh.radius * tree_size
 
 	var apple: Apple3D = APPLE_SCENE.instantiate()
 	apple.name = apple.name + "%010d" % randi()
@@ -136,16 +171,16 @@ func _add_apple() -> void:
 	match randi_range(0, 3):
 		0:
 			p.x = - abs(p.x)
-			apple.position = left_leaves.global_position + p * left_leaves.mesh.radius
+			apple.position = left_leaves.global_position + p * leaf_radius
 		1:
 			p.x = abs(p.x)
-			apple.position = right_leaves.global_position + p * right_leaves.mesh.radius
+			apple.position = right_leaves.global_position + p * leaf_radius
 		2:
 			p.z = - abs(p.z)
-			apple.position = front_leaves.global_position + p * front_leaves.mesh.radius
+			apple.position = front_leaves.global_position + p * leaf_radius
 		3:
 			p.z = abs(p.z)
-			apple.position = back_leaves.global_position + p * back_leaves.mesh.radius
+			apple.position = back_leaves.global_position + p * leaf_radius
 	flora.add_child(apple)
 	apples.append(apple)
 
@@ -172,6 +207,7 @@ func get_data() -> Dictionary:
 func load_pre_ready(data: Dictionary) -> void:
 	if "transform" in data:
 		transform = str_to_var(data.transform)
+		scale = Vector3.ONE
 
 
 func load_post_ready(data: Dictionary) -> void:
