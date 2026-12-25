@@ -364,6 +364,25 @@ func test_on_peer_connected_enet_sets_friend_name() -> void:
 	assert_int(character.get_multiplayer_authority()).is_equal(1)
 
 
+func test_on_peer_connected_keeps_character_sync_server_authoritative() -> void:
+	_server.use_steam = false
+	var identity: Dictionary = _server._get_player_identity(42)
+	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	character.name = "test_char"
+	character.player_id = identity.player_id
+	_world.characters.add_child(character)
+	var player: Player = Player.new()
+	player.name = identity.player_id
+	player.peer_id = 42
+	player.current_character_id = character.name
+	_server.players.add_child(player)
+
+	_server._on_peer_connected(42)
+
+	assert_int(character.get_multiplayer_authority()).is_equal(42)
+	assert_int(character.get_node("MultiplayerSynchronizer").get_multiplayer_authority()).is_equal(1)
+
+
 func test_on_peer_connected_steam_player_id_format() -> void:
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "test_char"

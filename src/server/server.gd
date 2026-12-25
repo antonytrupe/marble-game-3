@@ -746,7 +746,7 @@ func _on_peer_connected(peer_id: int=1) -> void:
 	if not p.characters.has(c.name):
 		p.characters.append(c.name)
 	c.player_id = p.name
-	c.set_multiplayer_authority(peer_id)
+	c.set_multiplayer_authority(peer_id, false)
 	c.player_name = identity.display_name
 	c._update_label()
 	Persistance.persist.emit(c)
