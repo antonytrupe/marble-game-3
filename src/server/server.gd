@@ -787,7 +787,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 func _spawn_trinkets(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var t: Trinket = Trinket.SCENE.instantiate()
+		var t: Trinket = Trinket.get_scene().instantiate()
 		t.name = t.name + "%010d" % randi()
 		t.position = _get_random_vector(10, center)
 		#var chunk = chunks.get_chunk(tree.global_position)

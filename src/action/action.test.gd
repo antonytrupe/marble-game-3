@@ -20,6 +20,26 @@ class ActionActor extends RefCounted:
 		return [self]
 
 
+class ActionValidator extends RefCounted:
+	var result: Dictionary
+	var calls: int = 0
+
+	func _init(validation_result: Dictionary) -> void:
+		result = validation_result
+
+	func validate(_action: Action) -> Dictionary:
+		calls += 1
+		return result
+
+
+func test_verb_enum_maps_callable_method_names() -> void:
+	assert_that(Action.get_verb_from_method("chop")).is_equal(Action.Verb.CHOP)
+	assert_that(Action.get_verb_from_method("pick_up")).is_equal(Action.Verb.PICK_UP)
+	assert_that(Action.get_verb_from_method("saw")).is_equal(Action.Verb.SAW)
+	assert_that(Action.get_verb_from_method("transfer")).is_equal(Action.Verb.TRANSFER)
+	assert_that(Action.get_verb_from_method("unknown")).is_equal(Action.Verb.UNKNOWN)
+
+
 func test_do_invokes_all_verbs_and_returns_combined_result() -> void:
 	var subject: ActionActor = ActionActor.new("subject")
 	var object: ActionActor = ActionActor.new("object")
@@ -97,7 +117,34 @@ func test_do_returns_failure_when_a_verb_fails() -> void:
 
 	var result: Dictionary = action.do()
 	assert_bool(result["success"]).is_false()
-	assert_that(result["objects"]).is_equal([subject, object])
+	assert_that(result["objects"]).is_equal([subject])
+	assert_int(subject.calls).is_equal(1)
+	assert_int(object.calls).is_equal(0)
+
+
+func test_do_returns_execution_validation_failure_without_running_verbs() -> void:
+	var subject: ActionActor = ActionActor.new("subject")
+	var object: ActionActor = ActionActor.new("object")
+	var validator: ActionValidator = ActionValidator.new(
+		Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
+	)
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		subject,
+		Callable(subject, "perform"),
+		object,
+		Callable(object, "perform"),
+		null,
+		Callable(),
+		Callable(validator, "validate")
+	)
+
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_false()
+	assert_str(result["reason"]).is_equal(Action.REASON_OUT_OF_RANGE)
+	assert_int(validator.calls).is_equal(1)
+	assert_int(subject.calls).is_equal(0)
+	assert_int(object.calls).is_equal(0)
 
 
 func test_do_returns_false_when_subject_or_object_is_missing() -> void:

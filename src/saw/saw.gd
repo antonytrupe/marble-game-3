@@ -5,8 +5,8 @@ extends RigidBody3D
 const SCENE: PackedScene = preload("res://src/saw/saw.tscn")
 
 
-func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
-	if subject_verbs.has("pick_up"):
+func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
+	if subject_verbs.has(Action.Verb.PICK_UP):
 		return [pick_up]
 	return []
 
