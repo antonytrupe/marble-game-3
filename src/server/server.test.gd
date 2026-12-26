@@ -833,6 +833,18 @@ func test_spawn_dispatch_routes_farm_and_tool_types_to_world_collections() -> vo
 	await get_tree().physics_frame
 
 
+func test_spawn_dispatch_routes_swords_to_items() -> void:
+	var character: MarbleCharacter = _create_test_spawner()
+	_server._spawn(character, ["spawn", "sword", "2"])
+	_server._spawn(character, ["spawn", "swords"])
+
+	assert_int(_world.items.get_child_count()).is_equal(3)
+	for item: Node in _world.items.get_children():
+		assert_object(item).is_instanceof(Sword)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
 func test_spawn_dispatch_routes_fauna_and_special_types_to_world_collections() -> void:
 	var character: MarbleCharacter = _create_test_spawner()
 	for spawn_type: String in ["spring", "mob", "cant", "trinket", "fence"]:
