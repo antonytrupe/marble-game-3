@@ -40,7 +40,7 @@ func _on_new_game_button_pressed() -> void:
 	#debug('_on_new_game_button_pressed')
 	server.start()
 	main_menu.visible = false
-	client.visible = true
+	client.show_game_ui()
 
 
 func _on_settings_button_pressed() -> void:

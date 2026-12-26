@@ -237,6 +237,11 @@ func is_server() -> bool:
 	return multiplayer.is_server()
 
 
+func show_game_ui() -> void:
+	visible = true
+	crosshairs.visible = true
+
+
 func _input(event: InputEvent) -> void:
 	if current_character:
 		if event is InputEventMouseMotion:
@@ -421,6 +426,7 @@ func _unhandled_input(event: InputEvent) -> void:
 @rpc()
 func set_current_character(character_id: String) -> void:
 	#debug('set_current_character:', character_id)
+	show_game_ui()
 	_save_client_settings()
 	current_character = world.characters.get_node_or_null(character_id) as MarbleCharacter
 	while not current_character:
@@ -612,7 +618,7 @@ func _save_client_settings() -> void:
 
 func _on_connected_to_server() -> void:
 	main_menu.visible = false
-	visible = true
+	show_game_ui()
 	world.visible = true
 	server.request_current_character.rpc_id(1)
 

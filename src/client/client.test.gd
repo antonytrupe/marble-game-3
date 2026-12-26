@@ -356,6 +356,8 @@ func test_set_current_character_restores_camera_and_emits_update_signal() -> voi
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "SelectedCharacter"
 	client.world.characters.add_child(character)
+	client.visible = false
+	client.crosshairs.visible = false
 	var expected_pivot: Transform3D = Transform3D(Basis.from_euler(Vector3(0.3, 0.6, 0.0)), Vector3(1, 2, 3))
 	var expected_camera: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.5, 0.25, 4))
 	var section: String = "camera.SelectedCharacter"
@@ -373,6 +375,8 @@ func test_set_current_character_restores_camera_and_emits_update_signal() -> voi
 	client.current_character_updated.disconnect(listener)
 	Debug.info.disconnect(info_listener)
 	assert_that(client.current_character).is_same(character)
+	assert_bool(client.visible).is_true()
+	assert_bool(client.crosshairs.visible).is_true()
 	assert_bool(character.camera.current).is_true()
 	assert_that(character.camera_pivot.transform).is_equal(expected_pivot)
 	assert_that(character.camera.transform).is_equal(expected_camera)
@@ -616,12 +620,14 @@ func test_connecting_to_server_shows_client_and_world_and_hides_menu() -> void:
 	client.main_menu.visible = true
 	client.visible = false
 	client.world.visible = false
+	client.crosshairs.visible = false
 
 	client._on_connected_to_server()
 
 	assert_bool(client.main_menu.visible).is_false()
 	assert_bool(client.visible).is_true()
 	assert_bool(client.world.visible).is_true()
+	assert_bool(client.crosshairs.visible).is_true()
 	verify(server).request_current_character.rpc_id(1)
 
 

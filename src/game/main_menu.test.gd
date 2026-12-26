@@ -74,7 +74,7 @@ func test_new_game_starts_server_and_switches_to_client() -> void:
 
 	verify(context.server).start()
 	assert_bool(menu_control.visible).is_false()
-	assert_bool(client.visible).is_true()
+	verify(client).show_game_ui()
 
 
 func test_settings_button_opens_and_close_button_hides_settings_window() -> void:
