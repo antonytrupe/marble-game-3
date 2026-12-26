@@ -721,6 +721,8 @@ func test_clear_persisted_objects_removes_persist_group_children() -> void:
 func test_signal_wiring_and_load_finished_make_world_visible() -> void:
 	_server._multiplayer_signals()
 	_server._persistance_signals()
+	_server._multiplayer_signals()
+	_server._persistance_signals()
 	_world.visible = false
 
 	Persistance.load_finished.emit()
