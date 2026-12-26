@@ -460,3 +460,83 @@ func test_scene_has_character_and_persistence_groups_with_capsule_collision() ->
 	assert_bool(collision.shape is CapsuleShape3D).is_true()
 	assert_float((collision.shape as CapsuleShape3D).radius).is_equal(0.5)
 	assert_float((collision.shape as CapsuleShape3D).height).is_equal_approx(1.8, 0.0001)
+
+
+func test_action_failure_feedback_suppresses_retries_and_clears_after_success() -> void:
+	var failure: Dictionary = Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT, null, Callable(), null, Callable(), null, Callable()
+	)
+	var failure_state: Dictionary = {
+		"action_label": "Chop Oak",
+		"goal_label": "Oak",
+		"message": "Move closer and retry.",
+		"failure_type": Action.FAILURE_TYPE_TEMPORARY,
+		"reason": Action.REASON_OUT_OF_RANGE,
+	}
+
+	assert_bool(instance._should_send_action_feedback(action, failure, failure_state)).is_true()
+	assert_bool(instance._should_send_action_feedback(action, failure, failure_state)).is_false()
+	var changed_state: Dictionary = failure_state.duplicate()
+	changed_state["reason"] = Action.REASON_TARGET_UNAVAILABLE
+	assert_bool(instance._should_send_action_feedback(
+			action, Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE), changed_state
+	)).is_true()
+	assert_bool(instance._should_send_action_feedback(action, Action.make_result(true), {})).is_true()
+	assert_that(action.failure_state).is_empty()
+	assert_bool(instance._should_send_action_feedback(action, failure, failure_state)).is_true()
+
+
+func test_action_feedback_targets_only_the_player_character_owner() -> void:
+	do_return(true).on(instance).is_server()
+	instance.player_id = "Steam_123"
+	instance.set_multiplayer_authority(42)
+
+	assert_int(instance._action_feedback_peer_id()).is_equal(42)
+
+	instance.player_id = ""
+	assert_int(instance._action_feedback_peer_id()).is_equal(0)
+
+
+func test_temporary_failures_remain_retryable_but_invalid_attempts_are_consumed() -> void:
+	assert_bool(instance._should_consume_action_attempt(
+		Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
+	)).is_false()
+	assert_bool(instance._should_consume_action_attempt(
+		Action.make_result(false, [], Action.REASON_SUBJECT_UNAVAILABLE)
+	)).is_true()
+
+
+func test_invalid_queued_action_is_retained_as_non_executable_failure_entry() -> void:
+	do_return(true).on(instance).is_server()
+	instance.player_id = "Steam_123"
+	instance.set_multiplayer_authority(42)
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		instance,
+		Callable(self, "_dummy_action"),
+		instance,
+		Callable(self, "_dummy_action"),
+		null,
+		Callable(),
+		Callable(self, "_invalid_action_validator")
+	)
+	action.forever = true
+	instance.actions = [action]
+	instance.standard_action = true
+
+	instance.do_actions()
+
+	assert_int(instance.actions.size()).is_equal(1)
+	assert_bool(action.failure_placeholder).is_true()
+	assert_bool(action.forever).is_false()
+	assert_that(action.failure_state["reason"]).is_equal(Action.REASON_TARGET_UNAVAILABLE)
+	assert_bool(instance.standard_action).is_false()
+
+
+func _invalid_action_validator(_action: Action) -> Dictionary:
+	return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
+
+
+func _dummy_action() -> void:
+	pass

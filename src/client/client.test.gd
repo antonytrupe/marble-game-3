@@ -442,3 +442,66 @@ func test_save_client_settings_does_nothing_when_settings_are_clean() -> void:
 	client._save_client_settings()
 
 	assert_bool(client._settings_dirty).is_false()
+
+
+func test_action_failure_is_stored_in_queue_row_deduplicated_and_cleared() -> void:
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		null,
+		Callable(self, "_dummy_action"),
+		null,
+		Callable(),
+		null,
+		Callable()
+	)
+	first_character.actions = [action]
+	client.current_character = first_character
+	var failure_state: Dictionary = {
+		"action_label": "Chop Oak",
+		"goal_label": "Oak",
+		"message": "Move closer and retry.",
+		"failure_type": Action.FAILURE_TYPE_TEMPORARY,
+		"reason": Action.REASON_OUT_OF_RANGE,
+	}
+	client.update_action_feedback("queued-action", 0, failure_state)
+	var blink_tween: Tween = client.actions._failure_blink_tween
+	client.update_action_feedback("queued-action", 0, failure_state)
+
+	assert_that(client.actions._failure_blink_tween).is_same(blink_tween)
+	assert_that(action.failure_state).is_equal(failure_state)
+	var row: ActionHRow = client.actions.list.get_child(0)
+	assert_bool(row.failure.visible).is_true()
+	assert_str(row.failure.text).contains("Chop Oak")
+	assert_str(row.failure.text).contains("Move closer and retry.")
+
+	client.update_action_feedback("queued-action", 0, {})
+	assert_that(action.failure_state).is_empty()
+	assert_bool((client.actions.list.get_child(0) as ActionHRow).failure.visible).is_false()
+	first_character.standard_action = false
+	await get_tree().create_timer(0.8).timeout
+	assert_that(client.actions.get_node("MarbleWindow").modulate).is_equal(Color.WHITE)
+
+
+func test_remote_action_failure_is_represented_by_queue_entry() -> void:
+	client.current_character = first_character
+	first_character.actions.clear()
+	var failure_state: Dictionary = {
+		"action_label": "Chop Oak",
+		"goal_label": "Oak",
+		"message": "Move closer and retry.",
+		"failure_type": Action.FAILURE_TYPE_TEMPORARY,
+		"reason": Action.REASON_OUT_OF_RANGE,
+	}
+	client.update_action_feedback("remote-action", 0, failure_state)
+
+	assert_int(first_character.actions.size()).is_equal(1)
+	assert_bool(first_character.actions[0].failure_placeholder).is_true()
+	assert_that(first_character.actions[0].failure_state).is_equal(failure_state)
+	assert_str((client.actions.list.get_child(0) as ActionHRow).label.text).is_equal("Chop Oak")
+
+	client.update_action_feedback("remote-action", 0, {})
+	assert_that(first_character.actions).is_empty()
+
+
+func _dummy_action() -> void:
+	pass

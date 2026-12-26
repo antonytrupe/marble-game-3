@@ -10,6 +10,7 @@ enum Verb {
 }
 
 const REASON_ACTOR_UNAVAILABLE: String = "actor_unavailable"
+const REASON_ACTION_FAILED: String = "action_failed"
 const REASON_INDIRECT_OBJECT_UNAVAILABLE: String = "indirect_object_unavailable"
 const REASON_NOT_AUTHORITATIVE: String = "not_authoritative"
 const REASON_OUT_OF_RANGE: String = "out_of_range"
@@ -19,6 +20,9 @@ const REASON_TARGET_UNAVAILABLE: String = "target_unavailable"
 const REASON_TREE_ALREADY_FELLED: String = "tree_already_felled"
 const REASON_UNSUPPORTED_ACTION: String = "unsupported_action"
 const REASON_VERB_UNAVAILABLE: String = "verb_unavailable"
+
+const FAILURE_TYPE_INVALID: String = "invalid"
+const FAILURE_TYPE_TEMPORARY: String = "temporary"
 
 
 static func get_verb_from_method(method_name: String) -> Verb:
@@ -47,6 +51,9 @@ var has_interaction_point: bool = false
 var repeat: bool = false
 var forever: bool = false
 var count: int = 1
+var failure_state: Dictionary = {}
+var failure_queue_id: String = ""
+var failure_placeholder: bool = false
 
 @warning_ignore("shadowed_variable")
 func _init(hand: MarbleCharacter.INTERACT,
@@ -77,9 +84,34 @@ func equals(other: Action) -> bool:
 # self.count == other.count and \
 
 
+func set_failure_state(state: Dictionary) -> bool:
+	if failure_state == state:
+		return false
+	failure_state = state.duplicate()
+	return true
+
+
+func get_failure_key() -> String:
+	var subject_id: int = subject.get_instance_id() if is_instance_valid(subject) else 0
+	var object_id: int = object.get_instance_id() if is_instance_valid(object) else 0
+	var indirect_object_id: int = (
+		indirect_object.get_instance_id() if is_instance_valid(indirect_object) else 0
+	)
+	return "%s:%s:%s:%s:%s:%s" % [
+		str(hand),
+		str(subject_id),
+		str(subject_verb.get_method()),
+		str(object_id),
+		str(object_verb.get_method()),
+		str(indirect_object_id),
+	]
+
+
 func do() -> Dictionary:
-	if not is_instance_valid(subject) or not is_instance_valid(object):
-		return make_result(false, [], REASON_SUBJECT_OR_TARGET_UNAVAILABLE)
+	if not is_instance_valid(subject):
+		return make_result(false, [], REASON_SUBJECT_UNAVAILABLE)
+	if not is_instance_valid(object):
+		return make_result(false, [], REASON_TARGET_UNAVAILABLE)
 	if not subject_verb.is_valid() or not object_verb.is_valid():
 		return make_result(false, [], REASON_VERB_UNAVAILABLE)
 	if not indirect_object_verb.is_null():
@@ -106,16 +138,60 @@ func do() -> Dictionary:
 	objects.append_array(s["objects"])
 	objects.append_array(o["objects"])
 	if not o["success"]:
-		return make_result(false, objects, o["reason"])
+		return make_result(false, objects, o["reason"], o["failure_type"])
 	var i: Dictionary = make_result(true)
 	if indirect_object_verb:
 		i = _normalize_verb_result(indirect_object_verb.call(hand, []))
 	objects.append_array(i["objects"])
-	return make_result(i["success"], objects, i["reason"])
+	return make_result(i["success"], objects, i["reason"], i["failure_type"])
 
 
-static func make_result(success: bool, objects: Array = [], reason: String = "") -> Dictionary:
-	return {"success": success, "objects": objects, "reason": reason}
+static func make_result(
+		success: bool,
+		objects: Array = [],
+		reason: String = "",
+		failure_type: String = ""
+) -> Dictionary:
+	if success:
+		return {"success": true, "objects": objects, "reason": "", "failure_type": ""}
+	if reason.is_empty():
+		reason = REASON_ACTION_FAILED
+	if failure_type.is_empty():
+		failure_type = get_failure_type(reason)
+	return {
+		"success": false,
+		"objects": objects,
+		"reason": reason,
+		"failure_type": failure_type,
+	}
+
+
+static func get_failure_type(reason: String) -> String:
+	if reason in [REASON_OUT_OF_RANGE, REASON_ACTION_FAILED]:
+		return FAILURE_TYPE_TEMPORARY
+	return FAILURE_TYPE_INVALID
+
+
+static func get_failure_message(reason: String) -> String:
+	match reason:
+		REASON_SUBJECT_UNAVAILABLE:
+			return "Required item unavailable."
+		REASON_ACTOR_UNAVAILABLE:
+			return "Actor or item unavailable."
+		REASON_OUT_OF_RANGE:
+			return "Out of range. Move closer."
+		REASON_TARGET_UNAVAILABLE, REASON_SUBJECT_OR_TARGET_UNAVAILABLE:
+			return "Target unavailable."
+		REASON_INDIRECT_OBJECT_UNAVAILABLE:
+			return "Target or item unavailable."
+		REASON_TREE_ALREADY_FELLED:
+			return "Tree felled. Choose another."
+		REASON_UNSUPPORTED_ACTION, REASON_VERB_UNAVAILABLE:
+			return "Action not permitted."
+		REASON_NOT_AUTHORITATIVE:
+			return "Could not verify. Retry."
+		_:
+			return "Action failed. Retry."
 
 
 func _normalize_verb_result(result: Variant) -> Dictionary:
@@ -129,7 +205,10 @@ func _normalize_verb_result(result: Variant) -> Dictionary:
 		var reason: String = ""
 		if result.get("reason") is String:
 			reason = result["reason"]
-		return make_result(success, objects, reason)
+		var failure_type: String = ""
+		if result.get("failure_type") is String:
+			failure_type = result["failure_type"]
+		return make_result(success, objects, reason, failure_type)
 	if result is Array:
 		return make_result(true, result)
 	if result is bool:

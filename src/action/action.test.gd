@@ -19,6 +19,10 @@ class ActionActor extends RefCounted:
 		calls += 1
 		return [self]
 
+	func perform_with_failure(_hand: MarbleCharacter.INTERACT, _objects: Array) -> Dictionary:
+		calls += 1
+		return Action.make_result(false, [self], Action.REASON_ACTION_FAILED, Action.FAILURE_TYPE_INVALID)
+
 
 class ActionValidator extends RefCounted:
 	var result: Dictionary
@@ -122,6 +126,24 @@ func test_do_returns_failure_when_a_verb_fails() -> void:
 	assert_int(object.calls).is_equal(0)
 
 
+func test_do_preserves_server_failure_type_from_object_verb() -> void:
+	var subject: ActionActor = ActionActor.new("subject")
+	var object: ActionActor = ActionActor.new("object")
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		subject,
+		Callable(subject, "perform"),
+		object,
+		Callable(object, "perform_with_failure"),
+		null,
+		Callable()
+	)
+
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_false()
+	assert_str(result["failure_type"]).is_equal(Action.FAILURE_TYPE_INVALID)
+
+
 func test_do_returns_execution_validation_failure_without_running_verbs() -> void:
 	var subject: ActionActor = ActionActor.new("subject")
 	var object: ActionActor = ActionActor.new("object")
@@ -184,3 +206,13 @@ func test_equals_compares_hand_and_callables() -> void:
 
 	assert_bool(first.equals(same)).is_true()
 	assert_bool(first.equals(other_hand)).is_false()
+
+
+func test_failure_results_classify_temporary_and_invalid_reasons() -> void:
+	var temporary: Dictionary = Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
+	var invalid: Dictionary = Action.make_result(false, [], Action.REASON_SUBJECT_UNAVAILABLE)
+
+	assert_str(temporary["failure_type"]).is_equal(Action.FAILURE_TYPE_TEMPORARY)
+	assert_str(invalid["failure_type"]).is_equal(Action.FAILURE_TYPE_INVALID)
+	assert_str(Action.get_failure_message(Action.REASON_OUT_OF_RANGE)).contains("Move closer")
+	assert_str(Action.get_failure_message(Action.REASON_SUBJECT_UNAVAILABLE)).contains("required item")

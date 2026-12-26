@@ -49,6 +49,13 @@ func test_update_actions_builds_rows_and_connects_row_signals() -> void:
 	action.repeat = true
 	action.forever = true
 	action.count = 5
+	action.failure_state = {
+		"action_label": "Chop Oak",
+		"goal_label": "Oak",
+		"message": "Move closer and retry.",
+		"failure_type": Action.FAILURE_TYPE_TEMPORARY,
+		"reason": Action.REASON_OUT_OF_RANGE,
+	}
 	character.actions = [action]
 
 	actions_window.update_actions()
@@ -59,6 +66,9 @@ func test_update_actions_builds_rows_and_connects_row_signals() -> void:
 	assert_bool(row.repeat.button_pressed).is_true()
 	assert_bool(row.forever.button_pressed).is_true()
 	assert_float(row.count.value).is_equal(5.0)
+	assert_bool(row.failure.visible).is_true()
+	assert_str(row.failure.text).is_equal("Move closer and retry.")
+	assert_str(row.tooltip_text).is_equal("Move closer and retry.")
 
 	row.row_deleted.emit(0)
 	row.row_moved.emit(0, 1)
