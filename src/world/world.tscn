@@ -85,7 +85,7 @@ spawn_path = NodePath("../WarpMonuments")
 unique_name_in_owner = true
 
 [node name="ItemsMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=337416223]
-_spawnable_scenes = PackedStringArray("uid://cvidv27x4bxrk")
+_spawnable_scenes = PackedStringArray("uid://cvidv27x4bxrk", "res://src/sword/sword.tscn", "uid://cpa8mo3vlaydv", "uid://c7dkw1hur7lwg")
 spawn_path = NodePath("../Items")
 
 [node name="Terra" type="Node3D" parent="." unique_id=1511932569]
