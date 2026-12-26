@@ -1,10 +1,11 @@
 class_name Sword
 extends RigidBody3D
 
-const SCENE: PackedScene = preload("res://src/sword/sword.tscn")
-
 static func get_scene() -> PackedScene:
-	return SCENE
+	return load("res://src/sword/sword.tscn") as PackedScene
+
+@export_range(0.0, 1000.0, 1.0) var damage: float = 25.0
+@export_range(0.0, 20.0, 0.1) var attack_range: float = 2.0
 
 @onready var marble_item: MarbleItem = $MarbleItem
 
@@ -17,6 +18,22 @@ func transfer(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	return Action.make_result(true)
 
 
+func attack(_hand: MarbleCharacter.INTERACT, targets: Array) -> Dictionary:
+	if targets.is_empty() or not is_instance_valid(targets[0]):
+		return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
+	if not targets[0].has_method("take_damage"):
+		return Action.make_result(false, [], Action.REASON_VERB_UNAVAILABLE)
+	return Action.make_result(true)
+
+
+func get_attack_damage() -> float:
+	return damage
+
+
+func get_attack_range() -> float:
+	return attack_range
+
+
 func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
 	if subject_verbs.has(Action.Verb.PICK_UP):
 		return [pick_up]
@@ -24,7 +41,7 @@ func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
 
 
 func get_subject_verbs() -> Array[Callable]:
-	return [transfer]
+	return [attack, transfer]
 
 
 func get_data() -> Dictionary:

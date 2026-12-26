@@ -6,7 +6,8 @@ enum Verb {
 	CHOP = 0,
 	PICK_UP = 1,
 	SAW = 2,
-	TRANSFER = 3
+	TRANSFER = 3,
+	ATTACK = 4
 }
 
 const REASON_ACTOR_UNAVAILABLE: String = "actor_unavailable"
@@ -27,6 +28,8 @@ const FAILURE_TYPE_TEMPORARY: String = "temporary"
 
 static func get_verb_from_method(method_name: String) -> Verb:
 	match method_name:
+		"attack":
+			return Verb.ATTACK
 		"chop":
 			return Verb.CHOP
 		"pick_up":

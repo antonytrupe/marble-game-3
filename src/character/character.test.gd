@@ -63,6 +63,83 @@ func test_healing_is_limited_by_max_health() -> void:
 	assert_float(instance.health).is_equal(instance.max_health)
 
 
+func test_sword_attack_deals_damage_to_character() -> void:
+	do_return(true).on(instance).is_server()
+	var target: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	add_child(target)
+	var sword: Sword = Sword.get_scene().instantiate()
+	add_child(sword)
+	instance.right_inventory = sword
+	target.global_position = Vector3(1.0, 0.0, 0.0)
+	instance.raycast.global_position = Vector3.ZERO
+
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		sword,
+		Callable(sword, "attack"),
+		target,
+		Callable(target, "attack"),
+		null,
+		Callable(),
+		Callable(instance, "_validate_action")
+	)
+	action.interaction_point = target.to_local(target.global_position)
+	action.has_interaction_point = true
+
+	var result: Dictionary = action.do()
+
+	assert_bool(result["success"]).is_true()
+	assert_float(target.health).is_equal(target.max_health - sword.damage)
+
+
+func test_sword_attack_is_rejected_outside_weapon_range() -> void:
+	do_return(true).on(instance).is_server()
+	var target: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	add_child(target)
+	var sword: Sword = Sword.get_scene().instantiate()
+	add_child(sword)
+	instance.right_inventory = sword
+	target.global_position = Vector3(sword.attack_range + 0.5, 0.0, 0.0)
+	instance.raycast.global_position = Vector3.ZERO
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		sword,
+		Callable(sword, "attack"),
+		target,
+		Callable(target, "attack"),
+		null,
+		Callable(),
+		Callable(instance, "_validate_action")
+	)
+	action.interaction_point = target.to_local(target.global_position)
+	action.has_interaction_point = true
+
+	var result: Dictionary = instance._validate_action(action)
+
+	assert_bool(result["success"]).is_false()
+	assert_str(result["reason"]).is_equal(Action.REASON_OUT_OF_RANGE)
+
+
+func test_interact_tracks_out_of_range_attack_in_action_queue() -> void:
+	do_return(true).on(instance).is_server()
+	var target: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
+	add_child(target)
+	var sword: Sword = Sword.get_scene().instantiate()
+	add_child(sword)
+	instance.right_inventory = sword
+	target.global_position = Vector3(sword.attack_range + 0.5, 0.0, 0.0)
+	instance.raycast.global_position = Vector3.ZERO
+	do_return(true).on(instance).raycast_is_colliding()
+	do_return(target).on(instance).get_target()
+	do_return(target.global_position).on(instance).get_collision_point()
+
+	instance.interact(MarbleCharacter.INTERACT.RIGHT)
+
+	assert_int(instance.actions.size()).is_equal(1)
+	assert_str(instance.actions[0].subject_verb.get_method()).is_equal("attack")
+	assert_float(target.health).is_equal(target.max_health)
+
+
 func test_clients_cannot_apply_damage_or_healing() -> void:
 	do_return(false).on(instance).is_server()
 

@@ -37,6 +37,7 @@ class ActionValidator extends RefCounted:
 
 
 func test_verb_enum_maps_callable_method_names() -> void:
+	assert_that(Action.get_verb_from_method("attack")).is_equal(Action.Verb.ATTACK)
 	assert_that(Action.get_verb_from_method("chop")).is_equal(Action.Verb.CHOP)
 	assert_that(Action.get_verb_from_method("pick_up")).is_equal(Action.Verb.PICK_UP)
 	assert_that(Action.get_verb_from_method("saw")).is_equal(Action.Verb.SAW)
