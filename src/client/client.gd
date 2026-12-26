@@ -345,3 +345,45 @@ func _server_disconnected() -> void:
 	visible = false
 	world.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+@rpc("authority", "call_local", "reliable")
+func update_action_feedback(
+		action_id: String,
+		action_index: int,
+		failure_state: Dictionary
+) -> void:
+	if not current_character or action_id.is_empty():
+		return
+	var action: Action
+	for queued_action: Action in current_character.actions:
+		if queued_action.failure_queue_id == action_id:
+			action = queued_action
+			break
+	if not action and action_index >= 0 and action_index < current_character.actions.size():
+		var indexed_action: Action = current_character.actions[action_index]
+		if not indexed_action.failure_placeholder:
+			action = indexed_action
+			action.failure_queue_id = action_id
+	if failure_state.is_empty():
+		if action and action.failure_placeholder:
+			current_character.actions.erase(action)
+			actions.update_actions()
+		elif action:
+			action.set_failure_state({})
+			actions.update_actions()
+		return
+
+	if not action:
+		if action_index < 0:
+			actions.blink_failure()
+			return
+		action = Action.new(
+			MarbleCharacter.INTERACT.RIGHT, null, Callable(), null, Callable(), null, Callable()
+		)
+		action.failure_queue_id = action_id
+		action.failure_placeholder = true
+		current_character.actions.insert(mini(action_index, current_character.actions.size()), action)
+	action.set_failure_state(failure_state)
+	actions.blink_failure()
+	actions.update_actions()

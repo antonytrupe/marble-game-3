@@ -121,10 +121,12 @@ func action_add(action: Action) -> void:
 	var last_action: Action
 	if not actions.is_empty():
 		last_action = actions.back()
-	if last_action and last_action.equals(action):
+	if last_action and not last_action.failure_placeholder and last_action.equals(action):
 		last_action.count += 1
 		last_action.repeat = true
 	else:
+		if action.failure_queue_id.is_empty():
+			action.failure_queue_id = str(action.get_instance_id())
 		actions.append(action)
 	client.actions.update_actions()
 
@@ -278,7 +280,7 @@ func pick_up(hand: INTERACT, entities: Array, collision_point: Vector3) -> Dicti
 			raycast.add_exception(entity)
 
 			return Action.make_result(true, [entity])
-	return Action.make_result(false)
+	return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
 
 
 func force_raycast_update() -> void:
@@ -344,6 +346,102 @@ func _validate_action(action: Action) -> Dictionary:
 	return Action.make_result(true)
 
 
+func _action_feedback_peer_id() -> int:
+	if not is_server() or not is_player_controlled():
+		return 0
+	var peer_id: int = get_multiplayer_authority()
+	return peer_id if peer_id > 0 else 0
+
+
+func _should_send_action_feedback(action: Action, result: Dictionary, failure_state: Dictionary) -> bool:
+	if result.get("success", false):
+		return action.set_failure_state({})
+	return action.set_failure_state(failure_state)
+
+
+func _find_action_by_failure_id(action_id: String) -> Action:
+	for action: Action in actions:
+		if action.failure_queue_id == action_id:
+			return action
+	return null
+
+
+func _publish_action_result(action: Action, result: Dictionary) -> void:
+	var peer_id: int = _action_feedback_peer_id()
+	if peer_id == 0:
+		return
+	var action_index: int = actions.find(action)
+	var action_id: String = action.failure_queue_id
+	if action_id.is_empty():
+		if action_index >= 0:
+			action_id = str(action.get_instance_id())
+		else:
+			action_id = action.get_failure_key()
+			action.failure_queue_id = action_id
+	var tracked_action: Action = action
+	if action_index < 0:
+		var existing_action: Action = _find_action_by_failure_id(action_id)
+		if existing_action:
+			tracked_action = existing_action
+			action_index = actions.find(tracked_action)
+		elif not result.get("success", false):
+			action.failure_placeholder = true
+			actions.append(action)
+			action_index = actions.find(action)
+	var goal_label: String = "target"
+	if is_instance_valid(action.object):
+		goal_label = str(action.object.get("name"))
+	var verb: String = str(action.subject_verb.get_method()).capitalize()
+	var action_label: String = "%s %s" % [verb, goal_label]
+	var active: bool = not result.get("success", false)
+	var failure_state: Dictionary = {}
+	if active:
+		failure_state = {
+			"action_label": action_label,
+			"goal_label": goal_label,
+			"message": Action.get_failure_message(str(result.get("reason", ""))),
+			"failure_type": str(result.get("failure_type", Action.FAILURE_TYPE_TEMPORARY)),
+			"reason": str(result.get("reason", Action.REASON_ACTION_FAILED)),
+		}
+	if not _should_send_action_feedback(tracked_action, result, failure_state):
+		return
+	if (
+		tracked_action.failure_placeholder
+		and is_instance_valid(client)
+		and client.current_character == self
+	):
+		client.actions.update_actions()
+	_route_action_feedback(peer_id, action_id, action_index, failure_state)
+	if (
+		result.get("success", false)
+		and tracked_action.failure_placeholder
+		and actions.has(tracked_action)
+	):
+		actions.remove_at(action_index)
+		if is_instance_valid(client) and client.current_character == self:
+			client.actions.update_actions()
+
+
+func _route_action_feedback(
+		peer_id: int,
+		action_id: String,
+		action_index: int,
+		failure_state: Dictionary
+) -> void:
+	if not is_instance_valid(client):
+		return
+	if multiplayer.has_multiplayer_peer():
+		client.update_action_feedback.rpc_id(peer_id, action_id, action_index, failure_state)
+	elif peer_id == multiplayer.get_unique_id():
+		client.update_action_feedback(action_id, action_index, failure_state)
+
+
+func _should_consume_action_attempt(result: Dictionary) -> bool:
+	return result.get("success", false) or result.get(
+		"failure_type", Action.FAILURE_TYPE_INVALID
+	) != Action.FAILURE_TYPE_TEMPORARY
+
+
 ## client calls this. it does not run locally
 @rpc("any_peer")
 func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
@@ -384,12 +482,17 @@ func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
 					#print(object_verb.get_method())
 					return subject_verbs.any(func(subject_verb: Callable) -> bool: # print(subject_verb.get_method())
 						if object_verb.get_method() == subject_verb.get_method():
+							var feedback_action: Action = Action.new(
+								hand, subject, subject_verb, object, object_verb, null, Callable()
+							)
 							if Action.get_verb_from_method(subject_verb.get_method()) == Action.Verb.PICK_UP:
 								# Directly call pick_up with collision info, bypassing action queue for this specific case
-								pick_up(hand, [object], collision_point)
+								var result: Dictionary = pick_up(hand, [object], collision_point)
+								_publish_action_result(feedback_action, result)
 								standard_action = false
 							elif Action.get_verb_from_method(subject_verb.get_method()) == Action.Verb.TRANSFER:
-								transfer(hand, [subject], object)
+								var result: Dictionary = transfer(hand, [subject], object)
+								_publish_action_result(feedback_action, result)
 								standard_action = false
 							else:
 								print(subject_verb.get_method())
@@ -550,18 +653,30 @@ func _start_turn(_turns: Array) -> void:
 #this is called on the server
 func do_actions() -> void:
 	if actions.size() > 0 and standard_action:
-		var a: Action = actions[0]
+		var action_index: int = 0
+		while action_index < actions.size() and actions[action_index].failure_placeholder:
+			action_index += 1
+		if action_index >= actions.size():
+			return
+		var a: Action = actions[action_index]
 		print(a.subject_verb.get_method())
 		var result: Dictionary = a.do()
 		action_finished.emit(a, result)
+		_publish_action_result(a, result)
 
-		if not a.forever:
+		if not result.get("success", false) and _should_consume_action_attempt(result):
+			a.failure_placeholder = true
+			a.repeat = false
+			a.forever = false
+			a.count = 1
+		elif not a.forever and result.get("success", false):
 			a.count -= 1
 
 		if a.count <= 0:
-			action_remove(0)
+			action_remove(action_index)
 
-		client.actions.update_actions()
+		if is_instance_valid(client) and client.current_character == self:
+			client.actions.update_actions()
 		#debug('chop')
 		standard_action = false
 
