@@ -8,7 +8,9 @@ func test_get_subject_verbs() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())
 	var verbs: Array[Callable] = instance.get_subject_verbs()
 	assert_that(verbs.size()).is_equal(1)
-	assert_that(verbs.map(func(f: Callable)-> String: return f.get_method())).contains("transfer")
+	assert_that(verbs.map(
+		func(f: Callable) -> Action.Verb: return Action.get_verb_from_method(f.get_method())
+	)).contains(Action.Verb.TRANSFER)
 
 func test_transfer() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())
@@ -20,12 +22,12 @@ func test_get_object_verbs() -> void:
 	var instance: Trinket = auto_free(TrinketScene.instantiate())
 	
 	# Case: subject has pick_up
-	var verbs: Array[Callable] = instance.get_object_verbs(["pick_up"])
+	var verbs: Array[Callable] = instance.get_object_verbs([Action.Verb.PICK_UP])
 	assert_that(verbs.size()).is_equal(1)
-	assert_that(verbs.map(func(f: Callable)-> String: return f.get_method())).contains("pick_up")
+	assert_that(Action.get_verb_from_method(verbs[0].get_method())).is_equal(Action.Verb.PICK_UP)
 	
 	# Case: subject does not have pick_up
-	verbs = instance.get_object_verbs(["other"])
+	verbs = instance.get_object_verbs([Action.Verb.UNKNOWN])
 	assert_that(verbs).is_empty()
 
 func test_pick_up() -> void:

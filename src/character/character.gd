@@ -42,6 +42,8 @@ const MAX_CONTROLLED_WARP: int = 10
 signal health_changed(previous_health: float, current_health: float)
 ## Emitted once when health reaches zero.
 signal died
+## Emitted after a queued action has been attempted, with its structured result.
+signal action_finished(action: Action, result: Dictionary)
 
 #region turn actions flags
 #@export var move_action: bool = true
@@ -209,9 +211,9 @@ func get_indirect_object_verbs() -> Array[Callable]:
 
 
 ##verbs that can be done to the character
-func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
+func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
 	var verbs: Array[Callable] = []
-	if subject_verbs.has("transfer"):
+	if subject_verbs.has(Action.Verb.TRANSFER):
 		verbs.append(transfer)
 	return verbs
 
@@ -297,6 +299,48 @@ func set_nonplayer_raycast_active(active: bool) -> void:
 		raycast.set_raycast_active(active)
 
 
+func _validate_action(action: Action) -> Dictionary:
+	if not is_server():
+		return Action.make_result(false, [], Action.REASON_NOT_AUTHORITATIVE)
+	if not is_instance_valid(action.object) or not action.object is Node3D:
+		return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
+	var target: Node3D = action.object as Node3D
+	if not target.is_inside_tree() or target.is_queued_for_deletion():
+		return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
+
+	var expected_subject: Object = self
+	var hand_item: Node3D = right_inventory if action.hand == INTERACT.RIGHT else left_inventory
+	if is_instance_valid(hand_item) and hand_item.has_method("get_subject_verbs"):
+		expected_subject = hand_item
+	if action.subject != expected_subject:
+		return Action.make_result(false, [], Action.REASON_SUBJECT_UNAVAILABLE)
+
+	if not expected_subject.has_method("get_subject_verbs") or not target.has_method("get_object_verbs"):
+		return Action.make_result(false, [], Action.REASON_VERB_UNAVAILABLE)
+	var subject_verbs: Array[Callable] = expected_subject.get_subject_verbs()
+	var subject_verb_available: bool = subject_verbs.any(
+		func(verb: Callable) -> bool: return verb.get_method() == action.subject_verb.get_method()
+	)
+	if not subject_verb_available:
+		return Action.make_result(false, [], Action.REASON_VERB_UNAVAILABLE)
+	var subject_verb_ids: Array[Action.Verb] = []
+	for verb: Callable in subject_verbs:
+		subject_verb_ids.append(Action.get_verb_from_method(verb.get_method()))
+	var object_verbs: Array[Callable] = target.get_object_verbs(subject_verb_ids)
+	var object_verb_available: bool = object_verbs.any(
+		func(verb: Callable) -> bool: return verb.get_method() == action.object_verb.get_method()
+	)
+	if not object_verb_available:
+		return Action.make_result(false, [], Action.REASON_VERB_UNAVAILABLE)
+
+	var interaction_position: Vector3 = target.global_position
+	if action.has_interaction_point:
+		interaction_position = target.to_global(action.interaction_point)
+	if raycast.global_position.distance_to(interaction_position) > raycast.target_position.length():
+		return Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
+	return Action.make_result(true)
+
+
 ## client calls this. it does not run locally
 @rpc("any_peer")
 func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
@@ -328,30 +372,35 @@ func interact(hand: INTERACT = INTERACT.RIGHT) -> void:
 			if subject.has_method("get_subject_verbs"):
 				var subject_verbs: Array[Callable] = subject.get_subject_verbs()
 
-				var object_verbs: Array = object.get_object_verbs(Array(subject_verbs.map(
-						func(c: Callable) -> String:
-							return c.get_method()
-				), TYPE_STRING, "", null))
+				var subject_verb_ids: Array[Action.Verb] = []
+				for subject_verb: Callable in subject_verbs:
+					subject_verb_ids.append(Action.get_verb_from_method(subject_verb.get_method()))
+				var object_verbs: Array = object.get_object_verbs(subject_verb_ids)
 
 				did_action = object_verbs.any(func(object_verb: Callable) -> bool:
 					#print(object_verb.get_method())
 					return subject_verbs.any(func(subject_verb: Callable) -> bool: # print(subject_verb.get_method())
 						if object_verb.get_method() == subject_verb.get_method():
-							if subject_verb.get_method() == "pick_up":
+							if Action.get_verb_from_method(subject_verb.get_method()) == Action.Verb.PICK_UP:
 								# Directly call pick_up with collision info, bypassing action queue for this specific case
 								pick_up(hand, [object], collision_point)
 								standard_action = false
-							elif subject_verb.get_method() == "transfer":
+							elif Action.get_verb_from_method(subject_verb.get_method()) == Action.Verb.TRANSFER:
 								transfer(hand, [subject], object)
 								standard_action = false
 							else:
 								print(subject_verb.get_method())
 								var indirect_object: Object = null
 								var indirect_object_verb: Callable
-								action_add(Action.new(hand,
+								var action: Action = Action.new(hand,
 										subject, subject_verb,
 										object, object_verb,
-										indirect_object, indirect_object_verb))
+										indirect_object, indirect_object_verb,
+										Callable(self, "_validate_action"))
+								if object is Node3D:
+									action.interaction_point = object.to_local(collision_point)
+									action.has_interaction_point = true
+								action_add(action)
 								do_actions()
 							return true
 						return false
@@ -500,7 +549,8 @@ func do_actions() -> void:
 	if actions.size() > 0 and standard_action:
 		var a: Action = actions[0]
 		print(a.subject_verb.get_method())
-		a.do.call()
+		var result: Dictionary = a.do()
+		action_finished.emit(a, result)
 
 		if not a.forever:
 			a.count -= 1

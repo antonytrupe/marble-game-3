@@ -13,11 +13,11 @@ func pick_up(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	return Action.make_result(true, [self])
 
 
-func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
+func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
 	var verbs: Array[Callable] = []
-	if subject_verbs.has("saw"):
+	if subject_verbs.has(Action.Verb.SAW):
 		verbs.append(saw)
-	if subject_verbs.has("pick_up"):
+	if subject_verbs.has(Action.Verb.PICK_UP):
 		verbs.append(pick_up)
 	return verbs
 

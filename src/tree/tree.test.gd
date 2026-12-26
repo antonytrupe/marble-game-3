@@ -63,10 +63,21 @@ func test_chop_progress_scales_with_tree_size() -> void:
 	assert_int(tree.chop_stage).is_equal(1)
 
 
+func test_chop_rejects_tree_that_is_already_felled() -> void:
+	var tree: MarbleTree = auto_free(MarbleTree.new())
+	tree.chop_progress = 1.0
+
+	var result: Dictionary = tree.chop(MarbleCharacter.INTERACT.RIGHT, [])
+
+	assert_bool(result["success"]).is_false()
+	assert_str(result["reason"]).is_equal(Action.REASON_TREE_ALREADY_FELLED)
+	assert_float(tree.chop_progress).is_equal(1.0)
+
+
 func test_chop_progress_is_available_only_as_an_object_verb() -> void:
 	var tree: MarbleTree = auto_free(MarbleTree.new())
-	assert_int(tree.get_object_verbs(["chop"]).size()).is_equal(1)
-	assert_that(tree.get_object_verbs(["pick_up"])).is_empty()
+	assert_int(tree.get_object_verbs([Action.Verb.CHOP]).size()).is_equal(1)
+	assert_that(tree.get_object_verbs([Action.Verb.PICK_UP])).is_empty()
 
 
 func test_ready_updates_tree_size_collisions_and_chop_stage_visibility() -> void:

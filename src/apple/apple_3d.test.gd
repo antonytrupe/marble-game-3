@@ -188,8 +188,8 @@ func test_pick_up_is_available_only_for_pick_up_subjects() -> void:
 	var apple: Apple3D = _runner.scene() as Apple3D
 
 	assert_that(apple.get_subject_verbs()).is_empty()
-	assert_int(apple.get_object_verbs(["pick_up"]).size()).is_equal(1)
-	assert_that(apple.get_object_verbs(["other"])).is_empty()
+	assert_int(apple.get_object_verbs([Action.Verb.PICK_UP]).size()).is_equal(1)
+	assert_that(apple.get_object_verbs([Action.Verb.UNKNOWN])).is_empty()
 	var result: Dictionary = apple.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
 	assert_bool(result["success"]).is_true()
 	assert_that(result["objects"]).is_equal([apple])

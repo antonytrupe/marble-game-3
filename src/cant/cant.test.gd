@@ -4,9 +4,9 @@ extends GdUnitTestSuite
 
 func test_cant_is_sawable_and_pick_upable_when_subject_supports_them() -> void:
 	var cant: Cant = auto_free(Cant.new())
-	assert_int(cant.get_object_verbs(["saw"]).size()).is_equal(1)
-	assert_int(cant.get_object_verbs(["pick_up"]).size()).is_equal(1)
-	assert_that(cant.get_object_verbs(["chop"])).is_empty()
+	assert_int(cant.get_object_verbs([Action.Verb.SAW]).size()).is_equal(1)
+	assert_int(cant.get_object_verbs([Action.Verb.PICK_UP]).size()).is_equal(1)
+	assert_that(cant.get_object_verbs([Action.Verb.CHOP])).is_empty()
 	var result: Dictionary = cant.pick_up(MarbleCharacter.INTERACT.RIGHT, [])
 	assert_bool(result["success"]).is_true()
 	assert_that(result["objects"]).is_equal([cant])

@@ -123,8 +123,19 @@ func _set_chop_stage(v: int) -> void:
 		meshes[chop_stage].visible = true
 
 
+func can_perform_action(verb: Action.Verb) -> Dictionary:
+	if verb != Action.Verb.CHOP:
+		return Action.make_result(false, [], Action.REASON_UNSUPPORTED_ACTION)
+	if chop_progress >= 1.0 or (not meshes.is_empty() and chop_stage >= meshes.size()):
+		return Action.make_result(false, [], Action.REASON_TREE_ALREADY_FELLED)
+	return Action.make_result(true)
+
+
 func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	#print('tree chop')
+	var validation: Dictionary = can_perform_action(Action.Verb.CHOP)
+	if not validation["success"]:
+		return validation
 	# The number of chops depends on the size of the tree.
 	var min_chops: float = 1.0
 	var max_chops: float = 40.0
@@ -150,9 +161,9 @@ func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	return Action.make_result(true)
 
 
-func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
+func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
 	var verbs: Array[Callable] = []
-	if subject_verbs.has("chop"):
+	if subject_verbs.has(Action.Verb.CHOP):
 		verbs.append(chop)
 	return verbs
 

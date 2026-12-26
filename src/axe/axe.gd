@@ -20,14 +20,14 @@ func transfer(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	return Action.make_result(true)
 
 
-func get_object_verbs(subject_verbs: Array[String]) -> Array[Callable]:
-	if subject_verbs.has("pick_up"):
+func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
+	if subject_verbs.has(Action.Verb.PICK_UP):
 		return [pick_up]
 	return []
 
 
 func get_subject_verbs() -> Array[Callable]:
-	return [chop,transfer]
+	return [chop, transfer]
 
 
 func get_data() -> Dictionary:

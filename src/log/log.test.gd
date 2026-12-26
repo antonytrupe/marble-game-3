@@ -52,11 +52,13 @@ func _add_unique_child(parent: Node, child_name: String, child: Node = null) -> 
 
 func test_get_object_verbs_returns_requested_verbs_only() -> void:
 	var instance: MarbleLog = auto_free(LOG_SCENE.instantiate())
-	var verbs: Array[Callable] = instance.get_object_verbs(["saw", "pick_up"])
-	var methods: Array = verbs.map(func(verb: Callable) -> String: return verb.get_method())
+	var verbs: Array[Callable] = instance.get_object_verbs([Action.Verb.SAW, Action.Verb.PICK_UP])
+	var methods: Array = verbs.map(
+		func(verb: Callable) -> Action.Verb: return Action.get_verb_from_method(verb.get_method())
+	)
 
-	assert_that(methods).is_equal(["saw", "pick_up"])
-	assert_that(instance.get_object_verbs(["other"])).is_empty()
+	assert_that(methods).is_equal([Action.Verb.SAW, Action.Verb.PICK_UP])
+	assert_that(instance.get_object_verbs([Action.Verb.UNKNOWN])).is_empty()
 
 
 func test_pick_up_returns_the_log() -> void:

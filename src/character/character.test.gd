@@ -10,6 +10,14 @@ var MarbleCharacterScene: PackedScene = load("res://src/character/character.tscn
 
 var instance: MarbleCharacter
 
+
+class InteractionTarget extends Node3D:
+	func get_object_verbs(_subject_verbs: Array[Action.Verb]) -> Array[Callable]:
+		return [Callable(self, "pick_up")]
+
+	func pick_up(_hand: MarbleCharacter.INTERACT, _objects: Array) -> Dictionary:
+		return Action.make_result(true)
+
 func before_test() -> void:
 	instance = mock("res://src/character/character.tscn", CALL_REAL_FUNC)
 	add_child(instance)
@@ -77,7 +85,9 @@ func test_nonplayer_raycast_can_be_explicitly_toggled() -> void:
 func test_get_subject_verbs_returns_pick_up() -> void:
 	var verbs: Array[Callable] = instance.get_subject_verbs()
 	assert_that(verbs.size()).is_greater(0)
-	assert_that(verbs.map(func(f: Callable)-> String: return f.get_method())).contains("pick_up")
+	assert_that(verbs.map(
+		func(f: Callable) -> Action.Verb: return Action.get_verb_from_method(f.get_method())
+	)).contains(Action.Verb.PICK_UP)
 
 
 func test_get_subject_verbs_returns_transfer() -> void:
@@ -85,13 +95,17 @@ func test_get_subject_verbs_returns_transfer() -> void:
 	var trinket: Trinket = auto_free(Trinket.SCENE.instantiate())
 	instance.right_inventory = trinket
 	assert_that(verbs.size()).is_greater(0)
-	assert_that(verbs.map(func(f: Callable)-> String: return f.get_method())).contains("transfer")
+	assert_that(verbs.map(
+		func(f: Callable) -> Action.Verb: return Action.get_verb_from_method(f.get_method())
+	)).contains(Action.Verb.TRANSFER)
 
 
 func test_get_indirect_object_verbs_returns_transfer() -> void:
 	var verbs: Array[Callable] = instance.get_indirect_object_verbs()
 	assert_that(verbs.size()).is_greater(0)
-	assert_that(verbs.map(func(f: Callable)-> String: return f.get_method())).contains("transfer")
+	assert_that(verbs.map(
+		func(f: Callable) -> Action.Verb: return Action.get_verb_from_method(f.get_method())
+	)).contains(Action.Verb.TRANSFER)
 
 
 func test_mock_is_server_true() -> void:
@@ -107,6 +121,53 @@ func test_mock_is_server_false() -> void:
 func test_mock_raycast_is_colliding() -> void:
 	do_return(true).on(instance).raycast_is_colliding()
 	assert_that(instance.raycast_is_colliding()).is_true()
+
+
+func test_execution_validation_rejects_target_outside_raycast_range() -> void:
+	do_return(true).on(instance).is_server()
+	var target: InteractionTarget = InteractionTarget.new()
+	add_child(target)
+	instance.raycast.global_position = instance.global_position
+	target.global_position = instance.raycast.global_position + Vector3(4.1, 0.0, 0.0)
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		instance,
+		Callable(instance, "pick_up"),
+		target,
+		Callable(target, "pick_up"),
+		null,
+		Callable()
+	)
+	action.validator = Callable(instance, "_validate_action")
+	action.interaction_point = target.to_local(target.global_position)
+	action.has_interaction_point = true
+
+	var result: Dictionary = action.do()
+	assert_bool(result["success"]).is_false()
+	assert_str(result["reason"]).is_equal(Action.REASON_OUT_OF_RANGE)
+
+
+func test_execution_validation_allows_target_within_raycast_range() -> void:
+	do_return(true).on(instance).is_server()
+	var target: InteractionTarget = InteractionTarget.new()
+	add_child(target)
+	instance.raycast.global_position = instance.global_position
+	target.global_position = instance.raycast.global_position + Vector3(3.9, 0.0, 0.0)
+	var action: Action = Action.new(
+		MarbleCharacter.INTERACT.RIGHT,
+		instance,
+		Callable(instance, "pick_up"),
+		target,
+		Callable(target, "pick_up"),
+		null,
+		Callable(),
+		Callable(instance, "_validate_action")
+	)
+	action.interaction_point = target.to_local(target.global_position)
+	action.has_interaction_point = true
+
+	var result: Dictionary = instance._validate_action(action)
+	assert_bool(result["success"]).is_true()
 
 
 func test_pick_up_item_right_hand() -> void:
