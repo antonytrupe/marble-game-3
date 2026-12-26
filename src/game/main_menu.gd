@@ -52,13 +52,6 @@ func _on_close_settings_button_pressed() -> void:
 
 
 func get_friends_in_game(request_rich_presence: bool=true) -> Array:
-	#//76561198769281139
-	#Steam.requestUserInformation(76561198769281139,true)
-	#var personaName=Steam.getFriendPersonaName(76561198769281139)
-	#print(personaName)
-	#print("relationship: ", Steam.getFriendRelationship(76561198769281139))
-	#print("game_info: ", Steam.getFriendGamePlayed(76561198769281139))
-
 	var friends_playing_this_game: Array = []
 	_friend_query_error = ""
 	if not Steam.isSteamRunning():
@@ -72,7 +65,7 @@ func get_friends_in_game(request_rich_presence: bool=true) -> Array:
 		return friends_playing_this_game
 	var friend_count: int = Steam.getFriendCount(Steam.FRIEND_FLAG_ALL)
 	var app_id: int = Steam.getAppID()
-	debug("Steam friend count: ", friend_count)
+	#debug("Steam friend count: ", friend_count)
 	#debug("app_id:", app_id)
 	for i: int in range(0, friend_count):
 		var steam_id: int = Steam.getFriendByIndex(i, Steam.FRIEND_FLAG_ALL)
@@ -81,7 +74,7 @@ func get_friends_in_game(request_rich_presence: bool=true) -> Array:
 		Steam.requestUserInformation(steam_id, true)
 		var game_info: Dictionary = Steam.getFriendGamePlayed(steam_id)
 		var friend_name: String = Steam.getFriendPersonaName(steam_id)
-		debug("Steam friend: ", friend_name, " (", steam_id, ")")
+		#debug("Steam friend: ", friend_name, " (", steam_id, ")")
 		if request_rich_presence:
 			Steam.requestFriendRichPresence(steam_id)
 		var connect_presence: String = Steam.getFriendRichPresence(steam_id, "connect")
