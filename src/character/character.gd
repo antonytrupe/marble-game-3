@@ -109,6 +109,7 @@ var actions: Array[Action]
 @onready var inventory_left_marker: Generic6DOFJoint3D = %InventoryLeftMarker
 @onready var character: MarbleCharacter = $"."
 @onready var body_mesh: MeshInstance3D = %BodyMesh
+@onready var health_indicator: Label3D = %HealthIndicator
 #endregion
 
 
@@ -160,6 +161,7 @@ func action_count_changed(index: int, count: int) -> void:
 func _ready() -> void:
 	_apply_color()
 	_update_label()
+	_update_health_indicator()
 	_update_raycast_state()
 
 
@@ -180,6 +182,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			character.velocity.y = 0
 	character.move_and_slide()
+
+
+func _process(_delta: float) -> void:
+	_update_health_indicator_visibility()
 
 
 func is_server() -> bool:
@@ -551,9 +557,15 @@ func _set_turn(value: int) -> void:
 
 
 func _set_max_health(value: float) -> void:
+	var previous_max_health: float = max_health
 	max_health = maxf(value, 1.0)
+	if is_equal_approx(previous_max_health, max_health):
+		return
 	if health > max_health:
 		health = max_health
+	_update_health_indicator()
+	if is_instance_valid(client):
+		client._on_character_max_health_changed(self)
 
 
 func _set_health(value: float) -> void:
@@ -563,13 +575,16 @@ func _set_health(value: float) -> void:
 		return
 
 	health_changed.emit(previous_health, health)
+	_update_health_indicator()
+	if is_instance_valid(client):
+		client._on_character_health_changed(self, previous_health, health)
 	if previous_health > 0.0 and is_zero_approx(health):
 		died.emit()
 
 
 ## Applies a non-negative amount of damage and returns the damage actually dealt.
 func take_damage(amount: float) -> float:
-	if amount <= 0.0 or not is_alive():
+	if not is_server() or amount <= 0.0 or not is_alive():
 		return 0.0
 	var previous_health: float = health
 	health -= amount
@@ -578,7 +593,7 @@ func take_damage(amount: float) -> float:
 
 ## Restores a non-negative amount of health and returns the health actually restored.
 func heal(amount: float) -> float:
-	if amount <= 0.0 or not is_alive():
+	if not is_server() or amount <= 0.0 or not is_alive():
 		return 0.0
 	var previous_health: float = health
 	health += amount
@@ -587,6 +602,30 @@ func heal(amount: float) -> float:
 
 func is_alive() -> bool:
 	return health > 0.0
+
+
+func _update_health_indicator() -> void:
+	if not health_indicator:
+		return
+	var health_text: String = "HP %s / %s" % [
+		_format_health_value(health),
+		_format_health_value(max_health),
+	]
+	health_indicator.text = "DEFEATED\n%s" % health_text if not is_alive() else health_text
+
+
+func _update_health_indicator_visibility() -> void:
+	if not health_indicator:
+		return
+	health_indicator.visible = (
+		not is_alive()
+		or is_instance_valid(client) and client.should_show_health_indicator(self)
+	)
+
+
+func _format_health_value(value: float) -> String:
+	var rounded_value: float = roundf(value)
+	return str(int(rounded_value)) if is_equal_approx(value, rounded_value) else "%.1f" % value
 
 
 func calculate_warp() -> void:

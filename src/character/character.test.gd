@@ -45,19 +45,30 @@ func test_initial_state() -> void:
 
 
 func test_damage_reduces_health_without_going_below_zero() -> void:
+	do_return(true).on(instance).is_server()
 	assert_float(instance.take_damage(30.0)).is_equal(30.0)
 	assert_float(instance.health).is_equal(70.0)
 	assert_float(instance.take_damage(100.0)).is_equal(70.0)
 	assert_float(instance.health).is_equal(0.0)
 	assert_that(instance.is_alive()).is_false()
+	assert_float(instance.take_damage(10.0)).is_equal(0.0)
 
 
 func test_healing_is_limited_by_max_health() -> void:
+	do_return(true).on(instance).is_server()
 	instance.health = 40.0
 	assert_float(instance.heal(30.0)).is_equal(30.0)
 	assert_float(instance.health).is_equal(70.0)
 	assert_float(instance.heal(100.0)).is_equal(30.0)
 	assert_float(instance.health).is_equal(instance.max_health)
+
+
+func test_clients_cannot_apply_damage_or_healing() -> void:
+	do_return(false).on(instance).is_server()
+
+	assert_float(instance.take_damage(25.0)).is_equal(0.0)
+	assert_float(instance.heal(25.0)).is_equal(0.0)
+	assert_float(instance.health).is_equal(100.0)
 
 
 func test_lowering_max_health_clamps_current_health() -> void:
@@ -415,11 +426,22 @@ func test_health_changes_emit_health_changed_and_died_once() -> void:
 	)
 
 	instance.health = 35.0
+	instance.health = 35.0
 	instance.health = 0.0
 	instance.health = 0.0
 
 	assert_that(health_changes).is_equal([Vector2(100.0, 35.0), Vector2(35.0, 0.0)])
 	assert_int(death_events.size()).is_equal(1)
+
+
+func test_health_and_max_health_are_replicated_from_the_authority() -> void:
+	var synchronizer: MultiplayerSynchronizer = instance.get_node(
+		"MultiplayerSynchronizer"
+	) as MultiplayerSynchronizer
+	var properties: Array[NodePath] = synchronizer.replication_config.get_properties()
+
+	assert_that(properties).contains(NodePath(".:health"))
+	assert_that(properties).contains(NodePath(".:max_health"))
 
 
 func test_server_move_scales_speed_and_caps_warp_multiplier() -> void:

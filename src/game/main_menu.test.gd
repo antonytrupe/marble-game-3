@@ -13,6 +13,7 @@ func _create_menu() -> Dictionary:
 	var main_menu: MainMenuWithFriends = auto_free(MainMenuWithFriends.new())
 	var server: Server = mock(Server)
 	var client: Client = mock(Client)
+	var settings_window: MarbleWindow = auto_free(MarbleWindow.new())
 	var menu_control: Control = auto_free(Control.new())
 	var join_friends_container: VBoxContainer = auto_free(VBoxContainer.new())
 	var friends_scroll: ScrollContainer = auto_free(ScrollContainer.new())
@@ -22,12 +23,14 @@ func _create_menu() -> Dictionary:
 	main_menu.set("main_menu", menu_control)
 	main_menu.set("join_friends_container", join_friends_container)
 	main_menu.set("friends_scroll", friends_scroll)
+	main_menu.set("settings_window", settings_window)
 	main_menu.button_hover_style = StyleBoxFlat.new()
 	return {
 		"menu": main_menu,
 		"server": server,
 		"client": client,
 		"menu_control": menu_control,
+		"settings_window": settings_window,
 		"join_friends_container": join_friends_container,
 		"friends_scroll": friends_scroll
 	}
@@ -66,6 +69,19 @@ func test_new_game_starts_server_and_switches_to_client() -> void:
 	verify(context.server).start()
 	assert_bool(menu_control.visible).is_false()
 	assert_bool(client.visible).is_true()
+
+
+func test_settings_button_opens_and_close_button_hides_settings_window() -> void:
+	var context: Dictionary = _create_menu()
+	var main_menu: MainMenuWithFriends = context.menu
+	var settings_window: MarbleWindow = context.settings_window
+	settings_window.visible = false
+
+	main_menu._on_settings_button_pressed()
+	assert_bool(settings_window.visible).is_true()
+
+	main_menu._on_close_settings_button_pressed()
+	assert_bool(settings_window.visible).is_false()
 
 
 func test_show_friends_builds_buttons_only_for_joinable_lobbies() -> void:

@@ -5,6 +5,8 @@ signal current_character_updated(character: MarbleCharacter)
 
 const CLIENT_SETTINGS_PATH: String = "user://client_settings.cfg"
 const CAMERA_SETTINGS_SECTION_PREFIX: String = "camera."
+const HEALTH_SETTINGS_SECTION: String = "general"
+const SHOW_ALL_HEALTH_KEY: String = "show_all_health_indicators"
 
 @onready var server: Server = $/root/Game/Server
 @onready var world: World = $/root/Game/World
@@ -19,6 +21,8 @@ var last_chat_message: String = ""
 var _client_settings: ConfigFile = ConfigFile.new()
 var _settings_dirty: bool = false
 var _settings_save_timer: Timer
+var _health_feedback_timer: Timer
+var show_all_health_indicators: bool = false
 
 var lobby_id: int
 
@@ -40,6 +44,17 @@ func _ready() -> void:
 	_settings_save_timer.wait_time = 0.5
 	_settings_save_timer.timeout.connect(_save_client_settings)
 	add_child(_settings_save_timer)
+	_health_feedback_timer = Timer.new()
+	_health_feedback_timer.one_shot = true
+	_health_feedback_timer.wait_time = 3.0
+	_health_feedback_timer.timeout.connect(_clear_health_feedback)
+	add_child(_health_feedback_timer)
+	show_all_health_indicators = bool(get_client_setting(
+		HEALTH_SETTINGS_SECTION, SHOW_ALL_HEALTH_KEY, false
+	))
+	for health_visibility_toggle: CheckButton in _health_visibility_toggles():
+		health_visibility_toggle.set_pressed_no_signal(show_all_health_indicators)
+		health_visibility_toggle.toggled.connect(_on_health_visibility_toggled)
 
 
 func _notification(what: int) -> void:
@@ -269,7 +284,129 @@ func set_current_character(character_id: String) -> void:
 	current_character.camera.make_current()
 	Debug.info.emit(["Active camera set for current character: %s" % current_character.name])
 	_restore_camera_state(_client_settings, current_character)
+	_update_current_health_display()
+	_refresh_health_indicators()
 	current_character_updated.emit(current_character)
+
+
+func _on_character_health_changed(
+		character: MarbleCharacter,
+		previous_health: float,
+		current_health: float
+) -> void:
+	if character == current_character:
+		_update_current_health_display()
+	if character != current_character and not _is_character_targeted(character):
+		return
+
+	var health_change: float = current_health - previous_health
+	if is_zero_approx(health_change):
+		return
+	var amount: String = _format_health_value(absf(health_change))
+	var current: String = _format_health_value(current_health)
+	var maximum: String = _format_health_value(character.max_health)
+	var feedback: Label = _health_feedback_label()
+	if not feedback:
+		return
+
+	var target_feedback: bool = character != current_character
+	if is_zero_approx(current_health):
+		feedback.text = "DEFEATED! %s damage | HP %s / %s" % [amount, current, maximum]
+		feedback.add_theme_color_override("font_color", Color(1.0, 0.65, 0.2))
+	elif health_change < 0.0:
+		feedback.text = "%s: %s damage | HP %s / %s" % [
+			"Damage dealt" if target_feedback else "Damage received", amount, current, maximum
+		]
+		feedback.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	else:
+		feedback.text = "%s: +%s HP | HP %s / %s" % [
+			"Healing dealt" if target_feedback else "Healing received", amount, current, maximum
+		]
+		feedback.add_theme_color_override("font_color", Color(0.45, 1.0, 0.65))
+	feedback.visible = true
+	if _health_feedback_timer:
+		_health_feedback_timer.start()
+
+
+func _on_character_max_health_changed(character: MarbleCharacter) -> void:
+	if character == current_character:
+		_update_current_health_display()
+
+
+func should_show_health_indicator(character: MarbleCharacter) -> bool:
+	return not character.is_alive() or show_all_health_indicators or _is_character_targeted(character)
+
+
+func _is_character_targeted(character: MarbleCharacter) -> bool:
+	if not current_character or not is_instance_valid(current_character.raycast):
+		return false
+	return current_character.raycast.get_target() == character
+
+
+func _on_health_visibility_toggled(enabled: bool) -> void:
+	show_all_health_indicators = enabled
+	set_client_setting(HEALTH_SETTINGS_SECTION, SHOW_ALL_HEALTH_KEY, enabled)
+	for health_visibility_toggle: CheckButton in _health_visibility_toggles():
+		health_visibility_toggle.set_pressed_no_signal(enabled)
+	_refresh_health_indicators()
+
+
+func _refresh_health_indicators() -> void:
+	if not is_instance_valid(world) or not is_instance_valid(world.characters):
+		return
+	for child: Node in world.characters.get_children():
+		if child is MarbleCharacter:
+			(child as MarbleCharacter)._update_health_indicator_visibility()
+
+
+func _update_current_health_display() -> void:
+	var health_label: Label = get_node_or_null("HealthPanel/HealthLayout/HealthLabel") as Label
+	if not health_label or not current_character:
+		return
+	var defeated_status: String = "DEFEATED | " if not current_character.is_alive() else ""
+	health_label.text = "%sHP: %s / %s" % [
+		defeated_status,
+		_format_health_value(current_character.health),
+		_format_health_value(current_character.max_health),
+	]
+
+
+func _health_feedback_label() -> Label:
+	return get_node_or_null("HealthPanel/HealthLayout/HealthFeedback") as Label
+
+
+func _health_visibility_toggle() -> CheckButton:
+	if not is_instance_valid(main_menu):
+		return null
+	return main_menu.get_node_or_null(
+		"../SettingsWindow/SettingsContent/ShowAllHealthIndicators"
+	) as CheckButton
+
+
+func _hud_health_visibility_toggle() -> CheckButton:
+	return get_node_or_null("HealthPanel/HealthLayout/HealthVisibilityToggle") as CheckButton
+
+
+func _health_visibility_toggles() -> Array[CheckButton]:
+	var toggles: Array[CheckButton] = []
+	var settings_toggle: CheckButton = _health_visibility_toggle()
+	if settings_toggle:
+		toggles.append(settings_toggle)
+	var hud_toggle: CheckButton = _hud_health_visibility_toggle()
+	if hud_toggle:
+		toggles.append(hud_toggle)
+	return toggles
+
+
+func _clear_health_feedback() -> void:
+	var feedback: Label = _health_feedback_label()
+	if feedback:
+		feedback.visible = false
+
+
+func _format_health_value(value: float) -> String:
+	var rounded_value: float = roundf(value)
+	return str(int(rounded_value)) if is_equal_approx(value, rounded_value) else "%.1f" % value
 
 
 func _camera_settings_section(character: MarbleCharacter) -> String:

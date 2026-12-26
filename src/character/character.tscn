@@ -30,6 +30,12 @@ properties/4/replication_mode = 2
 properties/5/path = NodePath(".:turn")
 properties/5/spawn = true
 properties/5/replication_mode = 2
+properties/6/path = NodePath(".:max_health")
+properties/6/spawn = true
+properties/6/replication_mode = 2
+properties/7/path = NodePath(".:health")
+properties/7/spawn = true
+properties/7/replication_mode = 2
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ywp1v"]
 render_priority = 0
@@ -124,6 +130,15 @@ unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 billboard = 1
 text = "PlayerName (x6)"
+
+[node name="HealthIndicator" type="Label3D" parent="." unique_id=244575979]
+unique_name_in_owner = true
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+billboard = 1
+modulate = Color(0.8, 1, 0.8, 1)
+outline_modulate = Color(0, 0, 0, 1)
+text = "HP 100 / 100"
 
 [node name="CameraPivot" type="Node3D" parent="." unique_id=2078229616]
 unique_name_in_owner = true

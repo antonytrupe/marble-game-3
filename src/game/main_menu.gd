@@ -7,6 +7,7 @@ extends Node
 @onready var main_menu: Control = %MainMenu
 @onready var join_friends_container: Container = %JoinFriendsContainer
 @onready var friends_scroll: ScrollContainer = %FriendsScroll
+@onready var settings_window: MarbleWindow = %SettingsWindow
 var button_hover_style: StyleBoxFlat
 
 func _ready() -> void:
@@ -34,6 +35,14 @@ func _on_new_game_button_pressed() -> void:
 	server.start()
 	main_menu.visible = false
 	client.visible = true
+
+
+func _on_settings_button_pressed() -> void:
+	settings_window.visible = true
+
+
+func _on_close_settings_button_pressed() -> void:
+	settings_window.visible = false
 
 
 func get_friends_in_game() -> Array:

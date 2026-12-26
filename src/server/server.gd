@@ -408,7 +408,7 @@ func _spawn_warp_monument(center: Vector3) -> void:
 func _spawn_acorns(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var acorn: Acorn = Acorn.SCENE.instantiate()
+		var acorn: Acorn = Acorn.get_scene().instantiate()
 		acorn.name = acorn.name + "%010d" % randi()
 		world.flora.add_child(acorn)
 		acorn.global_position = _get_random_vector(10, center)

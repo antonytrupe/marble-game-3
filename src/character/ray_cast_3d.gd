@@ -7,6 +7,10 @@ var last_target: MeshInstance3D = null
 @onready var character: CharacterBody3D = $"../.."
 
 
+func get_target() -> Object:
+	return get_collider()
+
+
 func _process(_delta: float) -> void:
 	if is_colliding():
 		var collider: Object = get_collider()

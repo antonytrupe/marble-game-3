@@ -31,7 +31,7 @@ func test_ready_connects_lifecycle_signals() -> void:
 
 
 func test_persist_signal_tracks_duplicate_entities_as_dirty_before_writing() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "DirtyAcorn"
 
@@ -46,7 +46,7 @@ func test_persist_signal_tracks_duplicate_entities_as_dirty_before_writing() -> 
 
 
 func test_persist_uses_versioned_data_in_the_shared_entity_table() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "VersionedAcorn"
 	persistance.call("_persist", acorn)
@@ -79,7 +79,7 @@ func test_player_persistence_emits_confirmation_after_commit() -> void:
 
 
 func test_snapshot_persists_latest_state_and_coalesces_dirty_signals() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "SnapshotAcorn"
 	acorn.transform.origin = Vector3(1, 2, 3)
@@ -93,7 +93,7 @@ func test_snapshot_persists_latest_state_and_coalesces_dirty_signals() -> void:
 
 
 func test_snapshot_serializes_acorn_and_fence_entities() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	var fence: Fence = auto_free(Fence.SCENE.instantiate())
 	add_child(acorn)
 	add_child(fence)
@@ -130,7 +130,7 @@ func test_serializer_rejects_unsupported_and_unknown_data_versions() -> void:
 
 
 func test_load_all_entities_emits_each_stored_object() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "LoadedAcorn"
 	acorn.transform.origin = Vector3(1, 2, 3)
@@ -148,7 +148,7 @@ func test_load_all_entities_emits_each_stored_object() -> void:
 
 
 func test_delete_signal_removes_saved_object() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "DeletedAcorn"
 	persistance.call("_persist", acorn)
@@ -161,7 +161,7 @@ func test_delete_signal_removes_saved_object() -> void:
 
 
 func test_load_game_refreshes_tables_loads_objects_and_emits_finished() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "LoadGameAcorn"
 	persistance.call("_persist", acorn)
@@ -178,7 +178,7 @@ func test_load_game_refreshes_tables_loads_objects_and_emits_finished() -> void:
 
 
 func test_new_game_clears_saved_entities_and_emits_finished() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 	acorn.name = "ExistingAcorn"
 	persistance.call("_persist", acorn)

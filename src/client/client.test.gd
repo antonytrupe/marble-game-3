@@ -10,6 +10,13 @@ class TestableClient extends Client:
 		pass
 
 
+class TargetCharacterRayCast extends CharacterRayCast:
+	var target: Object
+
+	func get_target() -> Object:
+		return target
+
+
 var client: Client
 var first_character: MarbleCharacter
 var second_character: MarbleCharacter
@@ -26,6 +33,22 @@ func before_test() -> void:
 	_add_unique_child(client, "ChatInput", TextEdit.new())
 	var chat_window: MarbleWindow = _add_unique_child(client, "ChatWindow", MarbleWindow.new())
 	chat_window.visible = false
+	var health_panel: PanelContainer = _add_unique_child(
+		client, "HealthPanel", PanelContainer.new()
+	) as PanelContainer
+	var health_layout: VBoxContainer = _add_unique_child(
+		health_panel, "HealthLayout", VBoxContainer.new()
+	) as VBoxContainer
+	_add_unique_child(health_layout, "HealthLabel", Label.new())
+	_add_unique_child(health_layout, "HealthFeedback", Label.new())
+	_add_unique_child(health_layout, "HealthVisibilityToggle", CheckButton.new())
+	var settings_window: MarbleWindow = _add_unique_child(
+		_game, "SettingsWindow", MarbleWindow.new()
+	) as MarbleWindow
+	var settings_content: VBoxContainer = _add_unique_child(
+		settings_window, "SettingsContent", VBoxContainer.new()
+	) as VBoxContainer
+	_add_unique_child(settings_content, "ShowAllHealthIndicators", CheckButton.new())
 	_add_unique_child(client, "MarbleActionsWindow", load("res://src/actions_ui/marble_actions.tscn").instantiate())
 	_add_unique_child(client, "CrossHairs", ColorRect.new())
 	var world: World = World.new()
@@ -341,6 +364,64 @@ func test_set_current_character_uses_default_camera_position_without_saved_setti
 	assert_that(character.camera.position).is_equal(Vector3(0, 0, 4))
 
 
+func test_health_feedback_reports_damage_healing_and_defeat_without_duplicate_updates() -> void:
+	client.current_character = first_character
+	var health_changes: Array[Vector2] = []
+	first_character.health_changed.connect(func(previous: float, current: float) -> void:
+		health_changes.append(Vector2(previous, current))
+	)
+
+	first_character.health = 75.0
+	assert_str((client.get_node("HealthPanel/HealthLayout/HealthLabel") as Label).text).is_equal(
+		"HP: 75 / 100"
+	)
+	var feedback: Label = client.get_node("HealthPanel/HealthLayout/HealthFeedback") as Label
+	assert_bool(feedback.visible).is_true()
+	assert_str(feedback.text).is_equal("Damage received: 25 damage | HP 75 / 100")
+	first_character.health = 75.0
+	assert_int(health_changes.size()).is_equal(1)
+	assert_str(feedback.text).is_equal("Damage received: 25 damage | HP 75 / 100")
+
+	first_character.health = 90.0
+	assert_str(feedback.text).is_equal("Healing received: +15 HP | HP 90 / 100")
+	first_character.health = 0.0
+	assert_str(feedback.text).is_equal("DEFEATED! 90 damage | HP 0 / 100")
+	assert_str((client.get_node("HealthPanel/HealthLayout/HealthLabel") as Label).text).is_equal(
+		"DEFEATED | HP: 0 / 100"
+	)
+	first_character._update_health_indicator_visibility()
+	assert_bool(first_character.health_indicator.visible).is_true()
+
+
+func test_current_health_display_refreshes_when_maximum_health_changes() -> void:
+	client.current_character = first_character
+	first_character.max_health = 150.0
+
+	assert_str((client.get_node("HealthPanel/HealthLayout/HealthLabel") as Label).text).is_equal(
+		"HP: 100 / 150"
+	)
+
+
+func test_targeted_character_health_is_visible_and_feedback_says_damage_dealt() -> void:
+	client.current_character = first_character
+	var target_raycast: TargetCharacterRayCast = auto_free(TargetCharacterRayCast.new())
+	target_raycast.target = second_character
+	first_character.raycast = target_raycast
+
+	assert_bool(client.should_show_health_indicator(second_character)).is_true()
+	client._on_character_health_changed(second_character, 100.0, 84.0)
+	var feedback: Label = client.get_node("HealthPanel/HealthLayout/HealthFeedback") as Label
+	assert_str(feedback.text).is_equal("Damage dealt: 16 damage | HP 84 / 100")
+
+	target_raycast.target = null
+	assert_bool(client.should_show_health_indicator(second_character)).is_false()
+	client._on_health_visibility_toggled(true)
+	assert_bool(client.should_show_health_indicator(second_character)).is_true()
+	assert_that(client.get_client_setting("general", "show_all_health_indicators")).is_true()
+	assert_bool(client._health_visibility_toggle().button_pressed).is_true()
+	assert_bool(client._hud_health_visibility_toggle().button_pressed).is_true()
+
+
 func test_set_current_character_waits_for_character_to_spawn() -> void:
 	var character: MarbleCharacter = MarbleCharacter.get_scene().instantiate()
 	character.name = "DelayedCharacter"
@@ -471,8 +552,8 @@ func test_action_failure_is_stored_in_queue_row_deduplicated_and_cleared() -> vo
 	assert_that(action.failure_state).is_equal(failure_state)
 	var row: ActionHRow = client.actions.list.get_child(0)
 	assert_bool(row.failure.visible).is_true()
-	assert_str(row.failure.text).contains("Chop Oak")
-	assert_str(row.failure.text).contains("Move closer and retry.")
+	assert_str(row.label.text).is_equal("_dummy_action")
+	assert_str(row.failure.text).is_equal("Move closer and retry.")
 
 	client.update_action_feedback("queued-action", 0, {})
 	assert_that(action.failure_state).is_empty()
