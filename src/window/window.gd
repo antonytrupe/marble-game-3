@@ -17,21 +17,20 @@ func _input(event: InputEvent) -> void:
 			drag_mode = MODE.NONE
 			#drag_ended.emit()
 
+	#TODO take into account if the window is anchored on a side or centered
 	# Update position while dragging
 	if event is InputEventMouseMotion:
 		match drag_mode:
 			MODE.NONE:
 				pass
 			MODE.TOP_LEFT:
-				#update_position_to_mouse()
-				#print(event.relative)
-				position += event.relative
+				position += event.relative*Vector2(1-anchor_left,1-anchor_top)
 				size -= event.relative
 			MODE.TOP:
 				position += event.relative
 			MODE.TOP_RIGHT:
-				position.y += event.relative.y
-				size.x += event.relative.x
+				position.y += event.relative.y*(1-anchor_top)
+				size.x += event.relative.x/(1-anchor_right)
 				size.y -= event.relative.y
 			MODE.RIGHT:
 				size.x += event.relative.x

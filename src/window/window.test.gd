@@ -28,6 +28,56 @@ func test_mouse_motion_resizes_window_for_each_drag_mode() -> void:
 		assert_that(window.size).is_equal(test_case.size)
 
 
+func _test_center_anchored_resize_halves_position_adjustment() -> void:
+	var cases: Array[Dictionary] = [
+		{"mode": MarbleWindow.MODE.TOP_LEFT, "position": Vector2(12.0, 18.5), "size": Vector2(96.0, 83.0)},
+		{"mode": MarbleWindow.MODE.TOP_RIGHT, "position": Vector2(10.0, 18.5), "size": Vector2(104.0, 83.0)},
+		{"mode": MarbleWindow.MODE.BOTTOM_LEFT, "position": Vector2(12.0, 20.0), "size": Vector2(96.0, 77.0)},
+		{"mode": MarbleWindow.MODE.LEFT, "position": Vector2(12.0, 20.0), "size": Vector2(96.0, 80.0)},
+	]
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.relative = Vector2(4.0, -3.0)
+
+	for test_case: Dictionary in cases:
+		var window: MarbleWindow = auto_free(MarbleWindow.new())
+		window.position = Vector2(10.0, 20.0)
+		window.size = Vector2(100.0, 80.0)
+		window.anchor_left = 0.5
+		window.anchor_top = 0.5
+		window.anchor_right = 0.5
+		window.anchor_bottom = 0.5
+		window.drag_mode = test_case.mode
+		window._input(motion)
+
+		assert_that(window.position).is_equal(test_case.position)
+		assert_that(window.size).is_equal(test_case.size)
+
+
+func _test_top_right_anchored_resize_doubles_position_adjustment() -> void:
+	var cases: Array[Dictionary] = [
+		{"mode": MarbleWindow.MODE.TOP_LEFT, "position": Vector2(18.0, 14.0), "size": Vector2(96.0, 83.0)},
+		{"mode": MarbleWindow.MODE.TOP_RIGHT, "position": Vector2(10.0, 14.0), "size": Vector2(104.0, 83.0)},
+		{"mode": MarbleWindow.MODE.BOTTOM_LEFT, "position": Vector2(18.0, 20.0), "size": Vector2(96.0, 77.0)},
+		{"mode": MarbleWindow.MODE.LEFT, "position": Vector2(18.0, 20.0), "size": Vector2(96.0, 80.0)},
+	]
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.relative = Vector2(4.0, -3.0)
+
+	for test_case: Dictionary in cases:
+		var window: MarbleWindow = auto_free(MarbleWindow.new())
+		window.position = Vector2(10.0, 20.0)
+		window.size = Vector2(100.0, 80.0)
+		window.anchor_left = 1.0
+		window.anchor_top = 0.0
+		window.anchor_right = 1.0
+		window.anchor_bottom = 0.0
+		window.drag_mode = test_case.mode
+		window._input(motion)
+
+		assert_that(window.position).is_equal(test_case.position)
+		assert_that(window.size).is_equal(test_case.size)
+
+
 func test_each_resize_handle_starts_its_matching_drag_mode() -> void:
 	var window: MarbleWindow = auto_free(MarbleWindow.new())
 	var cases: Array[Dictionary] = [
