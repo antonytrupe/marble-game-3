@@ -354,6 +354,7 @@ func _spawn(character: MarbleCharacter, parts: Array) -> void:
 		"board": _spawn_boards, "boards": _spawn_boards,
 		"log": _spawn_logs, "logs": _spawn_logs,
 		"axe": _spawn_axe,
+		"sword": _spawn_swords, "swords": _spawn_swords,
 		"mob": _spawn_mob, "monster": _spawn_mob, "mobs": _spawn_mob, "monsters": _spawn_mob,
 		"stone": _spawn_stones, "stones": _spawn_stones, "rock": _spawn_stones, "rocks": _spawn_stones,
 		"acorn": _spawn_acorns, "acorns": _spawn_acorns,
@@ -435,6 +436,16 @@ func _spawn_axe(count: int, center: Vector3) -> void:
 		axe.ready.connect(axe.load_post_ready.bind({}))
 		#var chunk = chunks.get_chunk(tree.global_position)
 		world.items.add_child(axe)
+
+
+func _spawn_swords(count: int, center: Vector3) -> void:
+	count = clampi(count, 1, 100)
+	for i: int in count:
+		var sword: Sword = Sword.SCENE.instantiate()
+		sword.name = sword.name + "%010d" % randi()
+		sword.position = _get_random_vector(1, center)
+		sword.ready.connect(sword.load_post_ready.bind({}))
+		world.items.add_child(sword)
 
 
 func _spawn_trees(count: int, center: Vector3, maturity_ratio: float=0.0, character: MarbleCharacter=null) -> void:
