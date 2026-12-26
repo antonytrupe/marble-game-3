@@ -129,13 +129,15 @@ func action_add(action: Action) -> void:
 		if action.failure_queue_id.is_empty():
 			action.failure_queue_id = str(action.get_instance_id())
 		actions.append(action)
-	client.actions.update_actions()
+	if is_instance_valid(client):
+		client.actions.update_actions()
 
 
 #@rpc("any_peer","call_local")
 func action_remove(index: int = 0) -> void:
 	actions.remove_at(index)
-	client.actions.update_actions()
+	if is_instance_valid(client):
+		client.actions.update_actions()
 
 
 func action_repeat(index: int, toggled_on: bool) -> void:
@@ -221,9 +223,33 @@ func get_indirect_object_verbs() -> Array[Callable]:
 ##verbs that can be done to the character
 func get_object_verbs(subject_verbs: Array[Action.Verb]) -> Array[Callable]:
 	var verbs: Array[Callable] = []
+	if subject_verbs.has(Action.Verb.ATTACK):
+		verbs.append(attack)
 	if subject_verbs.has(Action.Verb.TRANSFER):
 		verbs.append(transfer)
 	return verbs
+
+
+func can_perform_action(verb: Action.Verb) -> Dictionary:
+	if verb == Action.Verb.ATTACK and not is_alive():
+		return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
+	return Action.make_result(true)
+
+
+func attack(_hand: INTERACT, attackers: Array) -> Dictionary:
+	if not is_server():
+		return Action.make_result(false, [], Action.REASON_NOT_AUTHORITATIVE)
+	if not is_alive():
+		return Action.make_result(false, [], Action.REASON_TARGET_UNAVAILABLE)
+	if attackers.is_empty() or not is_instance_valid(attackers[0]):
+		return Action.make_result(false, [], Action.REASON_SUBJECT_UNAVAILABLE)
+	var attacker: Object = attackers[0]
+	if not attacker.has_method("get_attack_damage"):
+		return Action.make_result(false, [], Action.REASON_VERB_UNAVAILABLE)
+	var damage: float = attacker.call("get_attack_damage")
+	if take_damage(damage) <= 0.0:
+		return Action.make_result(false, [], Action.REASON_ACTION_FAILED)
+	return Action.make_result(true, [self])
 
 
 func transfer(hand: INTERACT, items: Array, receiver: MarbleCharacter) -> Dictionary:
@@ -349,6 +375,12 @@ func _validate_action(action: Action) -> Dictionary:
 		interaction_position = target.to_global(action.interaction_point)
 	if raycast.global_position.distance_to(interaction_position) > raycast.target_position.length():
 		return Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
+	if Action.get_verb_from_method(action.subject_verb.get_method()) == Action.Verb.ATTACK:
+		if not action.subject.has_method("get_attack_range"):
+			return Action.make_result(false, [], Action.REASON_VERB_UNAVAILABLE)
+		var attack_range: float = action.subject.call("get_attack_range")
+		if global_position.distance_to(interaction_position) > attack_range:
+			return Action.make_result(false, [], Action.REASON_OUT_OF_RANGE)
 	return Action.make_result(true)
 
 

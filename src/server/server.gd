@@ -441,7 +441,7 @@ func _spawn_axe(count: int, center: Vector3) -> void:
 func _spawn_swords(count: int, center: Vector3) -> void:
 	count = clampi(count, 1, 100)
 	for i: int in count:
-		var sword: Sword = Sword.SCENE.instantiate()
+		var sword: Sword = Sword.get_scene().instantiate()
 		sword.name = sword.name + "%010d" % randi()
 		sword.position = _get_random_vector(1, center)
 		sword.ready.connect(sword.load_post_ready.bind({}))
