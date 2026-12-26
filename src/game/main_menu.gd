@@ -51,7 +51,14 @@ func _on_close_settings_button_pressed() -> void:
 	settings_window.visible = false
 
 
-func get_friends_in_game(request_rich_presence: bool = true) -> Array:
+func get_friends_in_game(request_rich_presence: bool=true) -> Array:
+	#//76561198769281139
+	#Steam.requestUserInformation(76561198769281139,true)
+	#var personaName=Steam.getFriendPersonaName(76561198769281139)
+	#print(personaName)
+	#print("relationship: ", Steam.getFriendRelationship(76561198769281139))
+	#print("game_info: ", Steam.getFriendGamePlayed(76561198769281139))
+
 	var friends_playing_this_game: Array = []
 	_friend_query_error = ""
 	if not Steam.isSteamRunning():
@@ -63,18 +70,23 @@ func get_friends_in_game(request_rich_presence: bool = true) -> Array:
 		_friend_query_error = "Steam API failed to initialize: %s" % init_error
 		debug("Steam API initialization failed: ", init_result)
 		return friends_playing_this_game
-	var friend_count: int = Steam.getFriendCount(Steam.FRIEND_FLAG_IMMEDIATE)
+	var friend_count: int = Steam.getFriendCount(Steam.FRIEND_FLAG_ALL)
 	var app_id: int = Steam.getAppID()
-	debug("app_id:", app_id)
+	debug("Steam friend count: ", friend_count)
+	#debug("app_id:", app_id)
 	for i: int in range(0, friend_count):
-		var steam_id: int = Steam.getFriendByIndex(i, Steam.FRIEND_FLAG_IMMEDIATE)
+		var steam_id: int = Steam.getFriendByIndex(i, Steam.FRIEND_FLAG_ALL)
 		#debug("steam_id:",steam_id)
+
+		Steam.requestUserInformation(steam_id, true)
 		var game_info: Dictionary = Steam.getFriendGamePlayed(steam_id)
+		var friend_name: String = Steam.getFriendPersonaName(steam_id)
+		debug("Steam friend: ", friend_name, " (", steam_id, ")")
 		if request_rich_presence:
 			Steam.requestFriendRichPresence(steam_id)
 		var connect_presence: String = Steam.getFriendRichPresence(steam_id, "connect")
 		var friend: Dictionary = _friend_entry_from_game_data(
-			steam_id, Steam.getFriendPersonaName(steam_id), game_info, connect_presence, app_id
+				steam_id, friend_name, game_info, connect_presence, app_id
 		)
 		if not friend.is_empty():
 			friends_playing_this_game.append(friend)
@@ -127,7 +139,7 @@ func _show_friends(friends: Array) -> void:
 
 
 func _friend_entry_from_game_data(
-	steam_id: int, friend_name: String, game_info: Dictionary, connect_presence: String, app_id: int
+		steam_id: int, friend_name: String, game_info: Dictionary, connect_presence: String, app_id: int
 ) -> Dictionary:
 	if game_info.has("id") and int(game_info.get("id", 0)) != app_id:
 		return {}
@@ -148,9 +160,9 @@ func _friend_entry_from_game_data(
 func _lobby_id_from_connect_string(connect_presence: String) -> int:
 	var connect_parts: PackedStringArray = connect_presence.strip_edges().split(" ", false, 1)
 	if (
-		connect_parts.size() != 2
-		or connect_parts[0] != "+connect_lobby"
-		or not connect_parts[1].is_valid_int()
+			connect_parts.size() != 2
+			or connect_parts[0] != "+connect_lobby"
+			or not connect_parts[1].is_valid_int()
 	):
 		return 0
 	return int(connect_parts[1])
@@ -176,15 +188,15 @@ func _friend_lobby_is_current(friend: Dictionary) -> bool:
 	var game_info: Dictionary = Steam.getFriendGamePlayed(friend_id)
 	var connect_presence: String = Steam.getFriendRichPresence(friend_id, "connect")
 	var current_friend: Dictionary = _friend_entry_from_game_data(
-		friend_id,
-		str(friend.get("name", "friend")),
-		game_info,
-		connect_presence,
-		Steam.getAppID()
+			friend_id,
+			str(friend.get("name", "friend")),
+			game_info,
+			connect_presence,
+			Steam.getAppID()
 	)
 	return (
-		not current_friend.is_empty()
-		and int(current_friend.get("lobby_id", 0)) == int(friend.get("lobby_id", 0))
+			not current_friend.is_empty()
+			and int(current_friend.get("lobby_id", 0)) == int(friend.get("lobby_id", 0))
 	)
 
 
