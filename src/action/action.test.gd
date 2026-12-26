@@ -215,4 +215,6 @@ func test_failure_results_classify_temporary_and_invalid_reasons() -> void:
 	assert_str(temporary["failure_type"]).is_equal(Action.FAILURE_TYPE_TEMPORARY)
 	assert_str(invalid["failure_type"]).is_equal(Action.FAILURE_TYPE_INVALID)
 	assert_str(Action.get_failure_message(Action.REASON_OUT_OF_RANGE)).contains("Move closer")
-	assert_str(Action.get_failure_message(Action.REASON_SUBJECT_UNAVAILABLE)).contains("required item")
+	assert_str(Action.get_failure_message(Action.REASON_SUBJECT_UNAVAILABLE)).is_equal(
+		"Required item unavailable."
+	)

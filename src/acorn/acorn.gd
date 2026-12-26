@@ -1,7 +1,8 @@
 class_name Acorn
 extends Node3D
 
-const SCENE: PackedScene = preload("res://src/acorn/acorn.tscn")
+static func get_scene() -> PackedScene:
+	return load("res://src/acorn/acorn.tscn") as PackedScene
 
 func get_actions() -> Array:
 	return ['pick_up', 'plant']

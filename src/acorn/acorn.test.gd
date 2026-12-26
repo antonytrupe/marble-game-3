@@ -8,7 +8,7 @@ func test_acorn_supports_pick_up_and_plant_actions() -> void:
 
 
 func test_acorn_scene_has_flora_persistence_and_collision_setup() -> void:
-	var acorn: Acorn = auto_free(Acorn.SCENE.instantiate())
+	var acorn: Acorn = auto_free(Acorn.get_scene().instantiate())
 	add_child(acorn)
 
 	assert_bool(acorn.is_in_group("flora")).is_true()
