@@ -19,6 +19,7 @@ Marble Game 3 is a multiplayer survival game that combines resource gathering, c
 
 - Godot 4.8 with .NET support, available as `godot-mono` in `PATH`
 - [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Python 3.8 or newer (required for build scripts)
 - [Steamworks SDK](https://partner.steamgames.com/) (optional for development, required for Steam features)
 - SteamCMD and an account with permission to publish this app (required for release builds)
 - [Jolt Physics](https://github.com/godot-jolt/godot-jolt) (Godot plugin)
@@ -59,7 +60,7 @@ godot-mono --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a r
 
 The `--ignoreHeadlessMode` option bypasses GdUnit4's headless-mode guard; tests that require UI input may not work correctly in headless mode. To run tests for a specific directory, replace `res://src` with its path, for example `res://src/axe`.
 
-The build script runs this same headless test command before exporting the game.
+Run the standalone test script from the project root with `python build/tests.py`. The full-build script also runs tests before exporting the game.
 
 ### Running Tests with Coverage
 
@@ -73,26 +74,27 @@ These HTML reports summarize test results; they do not contain code coverage. Co
 
 ## Building and Deploying
 
-Run the release build from the project root in Windows PowerShell:
+Build stages can be run separately from the project root with Python:
 
-```powershell
-.\build\build.ps1
+```text
+python build/tests.py
+python build/godot.py
 ```
 
-From a POSIX shell, run the equivalent build with:
-
-```sh
-bash ./build/build.sh
-```
-
-The build runs tests, exports the Windows, Linux, and macOS presets, then publishes to Steam by default. Set `STEAMCMD` to the SteamCMD executable before running it:
+Set `STEAMCMD` to the SteamCMD executable before running the publishing stage. In PowerShell:
 
 ```powershell
 $env:STEAMCMD = 'C:\path\to\steamcmd.exe'
-.\build\build.ps1
+python build/steam.py
 ```
 
-Both scripts run tests and export the Windows, Linux, and macOS presets before publishing. To export without publishing, pass `-SkipSteamPublish` to PowerShell or `--skip-steam-publish` to the shell script. The Windows PowerShell workflow uses a standard Windows filesystem; no POSIX filesystem is required. The macOS app bundle stays in the existing Steam depot layout, though Windows exports may still warn that Unix executable permissions or framework symlinks cannot be preserved.
+From a POSIX shell, use `STEAMCMD=/path/to/steamcmd python build/steam.py`. The Steam script publishes the exports produced by the Godot script and increments `build_number.txt`. The full-build script runs tests, exports the Windows, Linux, and macOS presets, and publishes to Steam by default. Set `STEAMCMD` in the environment first, then run:
+
+```text
+python build/build.py
+```
+
+To run the full workflow without publishing, use `python build/build.py --skip-steam-publish`. The scripts use the native filesystem on each platform; the macOS app bundle stays in the existing Steam depot layout, though Windows exports may still warn that Unix executable permissions or framework symlinks cannot be preserved.
 
 The exported files are:
 
