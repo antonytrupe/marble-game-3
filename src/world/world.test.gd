@@ -51,7 +51,7 @@ func _assert_container_has_multiplayer_spawner(
 
 
 func test_flora_are_configured_for_multiplayer_spawning() -> void:
-	_assert_container_has_multiplayer_spawner("FloraSpawner", "Flora", 6)
+	_assert_container_has_multiplayer_spawner("FloraSpawner", "Flora", 9)
 
 
 func test_fauna_are_configured_for_multiplayer_spawning() -> void:
