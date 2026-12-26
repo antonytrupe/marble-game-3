@@ -57,42 +57,36 @@ debug_fill = false
 unique_name_in_owner = true
 
 [node name="CharacterSpawner" type="MultiplayerSpawner" parent="." unique_id=677995604]
-_spawnable_scenes = PackedStringArray("uid://b4f3nuk5vp4rc")
 spawn_path = NodePath("../Characters")
 
 [node name="Flora" type="Node3D" parent="." unique_id=1861610664]
 unique_name_in_owner = true
 
 [node name="FloraSpawner" type="MultiplayerSpawner" parent="." unique_id=492482521]
-_spawnable_scenes = PackedStringArray("uid://c1e46m2pfqiji", "uid://damvmfs7dqebu", "uid://cxp2l820hl2q8", "uid://ccubaycjp0spr", "uid://qhpn0xnkgnm7", "uid://du6jyqw1yoah8")
 spawn_path = NodePath("../Flora")
 
 [node name="Fauna" type="Node3D" parent="." unique_id=727120612]
 unique_name_in_owner = true
 
 [node name="FaunaMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=1024062045]
-_spawnable_scenes = PackedStringArray("uid://dd71wveta0ct4")
 spawn_path = NodePath("../Fauna")
 
 [node name="WarpMonuments" type="Node3D" parent="." unique_id=1522204745]
 unique_name_in_owner = true
 
 [node name="WarpMonumentSpawner" type="MultiplayerSpawner" parent="." unique_id=1061211313]
-_spawnable_scenes = PackedStringArray("uid://bdkw10fdrlljw")
 spawn_path = NodePath("../WarpMonuments")
 
 [node name="Items" type="Node3D" parent="." unique_id=619687010]
 unique_name_in_owner = true
 
 [node name="ItemsMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=337416223]
-_spawnable_scenes = PackedStringArray("uid://cvidv27x4bxrk")
 spawn_path = NodePath("../Items")
 
 [node name="Terra" type="Node3D" parent="." unique_id=1511932569]
 unique_name_in_owner = true
 
 [node name="TerraMultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=1890136783]
-_spawnable_scenes = PackedStringArray("uid://dwufcmotevel0")
 spawn_path = NodePath("../Terra")
 
 [node name="Terrain" type="MeshInstance3D" parent="." unique_id=107141754]

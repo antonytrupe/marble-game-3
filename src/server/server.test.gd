@@ -882,9 +882,11 @@ func test_direct_spawn_helpers_create_and_configure_entities() -> void:
 	var log: MarbleLog = _server.spawn_log(transform.origin, 0.5)
 	_server.spawn_stump(transform.origin, 0.6)
 	var cant: Cant = _server.spawn_cant(transform, 0.5)
-	var loose_cant: Cant = _server._spawn_cant(transform.origin)
-	_server._spawn_cants(1, transform.origin)
-	_server._spawn_boards(1, transform.origin)
+	var loose_cant: Cant = _server.spawn_entity(
+		&"cant", Transform3D(Basis.IDENTITY, transform.origin)
+	) as Cant
+	_server._spawn_entities(&"cant", 1, transform.origin)
+	_server._spawn_entities(&"board", 1, transform.origin)
 	var board: Board = _server.spawn_board(transform, 0.5)
 
 	assert_float(log.log_scale).is_equal(0.5)
@@ -895,6 +897,29 @@ func test_direct_spawn_helpers_create_and_configure_entities() -> void:
 	assert_that(board.transform).is_equal(transform)
 	assert_bool(board.freeze).is_false()
 	assert_int(_world.flora.get_child_count()).is_greater_equal(6)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_generic_spawn_uses_definition_placement_and_spawn_state() -> void:
+	_server.world = _world
+	do_return(0.0).on(_world).get_ground_y(any_float(), any_float())
+	var transform: Transform3D = Transform3D(Basis.IDENTITY, Vector3(3.0, 4.0, 5.0))
+	var cant: Cant = _server.spawn_entity(&"cant", transform, {"freeze": true}) as Cant
+	_server._spawn_entities(&"board", 2, Vector3.ZERO)
+
+	assert_object(cant).is_instanceof(Cant)
+	assert_that(cant.get_parent()).is_same(_world.flora)
+	assert_that(cant.transform).is_equal(transform)
+	assert_bool(cant.freeze).is_true()
+	var boards_spawned: int = 0
+	for entity: Node in _world.flora.get_children():
+		if not entity is Board:
+			continue
+		boards_spawned += 1
+		assert_bool((entity as Board).freeze).is_false()
+		assert_float(Vector2(entity.position.x, entity.position.z).length()).is_less_equal(4.0)
+	assert_int(boards_spawned).is_equal(2)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 

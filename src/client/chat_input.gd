@@ -3,12 +3,6 @@ extends TextEdit
 const COMMANDS: Array[String] = [
 	"persist", "loc", "pos", "position", "location", "s", "switch", "teleport", "tele", "spawn"
 ]
-const SPAWN_ITEMS: Array[String] = [
-	"tree", "trees", "monument", "warp", "saw", "saws", "board", "boards", "log", "logs", "axe",
-	"mob", "monster", "mobs", "monsters", "stone", "stones", "rock", "rocks", "acorn", "acorns",
-	"bush", "bushes", "apple", "apples", "spring", "character", "char", "characters", "fence",
-	"cant", "cants", "trinket", "trinkets"
-]
 
 var _completion_options: Array[String] = []
 var _completion_index: int = -1
@@ -35,7 +29,7 @@ static func get_command_completions(line: String) -> Array[String]:
 	var item_prefix: String = line.substr(command_separator + 1).to_lower()
 	if item_prefix.contains(" "):
 		return completions
-	for item: String in SPAWN_ITEMS:
+	for item: String in EntityRegistry.get_chat_names():
 		if item.begins_with(item_prefix):
 			completions.append("/spawn " + item)
 	return completions

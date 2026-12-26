@@ -5,6 +5,14 @@
 [sub_resource type="SphereShape3D" id="SphereShape3D_xfybs"]
 radius = 0.03
 
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_xfybs"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:rotation")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
 [node name="Acorn" type="Node3D" unique_id=394234214 groups=["flora", "persist"]]
 script = ExtResource("1_ivuht")
 
@@ -17,3 +25,6 @@ shape = SubResource("SphereShape3D_xfybs")
 
 [node name="CSGSphere3D" type="CSGSphere3D" parent="RigidBody3D" unique_id=1084384979]
 radius = 0.03
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_xfybs")

@@ -13,6 +13,21 @@ const UNDERWORLD_CHECK_INTERVAL: float = 0.5
 var _underworld_check_elapsed: float = 0.0
 
 
+func _enter_tree() -> void:
+	var definitions: Array[EntityDef] = EntityRegistry.get_definitions()
+	for child: Node in get_children():
+		if not child is MultiplayerSpawner:
+			continue
+		var spawner: MultiplayerSpawner = child as MultiplayerSpawner
+		var spawn_root: Node = spawner.get_node_or_null(spawner.spawn_path)
+		spawner.clear_spawnable_scenes()
+		if not spawn_root:
+			continue
+		for definition: EntityDef in definitions:
+			if definition.container == StringName(spawn_root.name):
+				spawner.add_spawnable_scene(definition.scene.resource_path)
+
+
 func _physics_process(delta: float) -> void:
 	if not visible:
 		return

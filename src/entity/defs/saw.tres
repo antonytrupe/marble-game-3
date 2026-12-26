@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EntityDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/entity/entity_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/saw/saw.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"saw"
+chat_names = Array[StringName]([&"saw", &"saws"])
+scene = ExtResource("2")
+container = &"Items"

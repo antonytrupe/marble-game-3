@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EntityDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/entity/entity_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/character/character.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"character"
+chat_names = Array[StringName]([&"character", &"char", &"characters"])
+scene = ExtResource("2")
+container = &"Characters"
+spawn_radius = 0.0
+radius_per_count = 1.0

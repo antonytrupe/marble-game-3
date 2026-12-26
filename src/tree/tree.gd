@@ -15,6 +15,7 @@ const SCENE: PackedScene = preload("res://src/tree/tree.tscn")
 
 var turn: int = 0
 var apples: Array = []
+var _pending_apple_names: Dictionary = {}
 var _base_trunk_height: float
 var _base_trunk_radius: float
 var _base_trunk_collision_y: float
@@ -57,6 +58,7 @@ func _ready() -> void:
 		# This prevents all trees from updating on the exact same frame, spreading the load.
 		growth_timer.start(randf_range(0.0, growth_timer.wait_time))
 	update_visuals()
+	_apply_chop_stage()
 
 
 func update_visuals() -> void:
@@ -116,11 +118,14 @@ func _check_for_turn_updates() -> void:
 
 
 func _set_chop_stage(v: int) -> void:
-	if is_node_ready():
-		meshes[chop_stage].visible = false
 	chop_stage = v
-	if chop_stage < meshes.size() and is_node_ready():
-		meshes[chop_stage].visible = true
+	if is_node_ready():
+		_apply_chop_stage()
+
+
+func _apply_chop_stage() -> void:
+	for i: int in range(meshes.size()):
+		meshes[i].visible = i == chop_stage
 
 
 func can_perform_action(verb: Action.Verb) -> Dictionary:
@@ -231,15 +236,35 @@ func load_post_ready(data: Dictionary) -> void:
 		turn = data.turn
 	if "chop_stage" in data:
 		chop_stage = data.chop_stage
-	if "apples" in data and data.apples.size() > 0:
-		for a_name: String in apples:
-			var apple: Apple3D = world.find_child(a_name, true, false)
-			if apple: apples.append(apple)
-			else:
-				var f: Callable = func(apple: Node) -> void:
-					if apple.name == a_name:
-						apples.append(apple)
-				world.items.child_entered_tree.connect(f)
+	if world.flora.child_entered_tree.is_connected(_on_flora_child_entered):
+		world.flora.child_entered_tree.disconnect(_on_flora_child_entered)
+	_pending_apple_names.clear()
+	var saved_apple_names: Array = data.get("apples", [])
+	for apple_name_value: Variant in saved_apple_names:
+		var apple_name: String = str(apple_name_value)
+		var apple: Apple3D = world.flora.find_child(apple_name, true, false) as Apple3D
+		if apple:
+			_link_apple(apple)
+		else:
+			_pending_apple_names[apple_name] = true
+	if not _pending_apple_names.is_empty():
+		world.flora.child_entered_tree.connect(_on_flora_child_entered)
+
+
+func _on_flora_child_entered(child: Node) -> void:
+	if not child is Apple3D or not _pending_apple_names.has(child.name):
+		return
+	_link_apple(child as Apple3D)
+	_pending_apple_names.erase(child.name)
+	if _pending_apple_names.is_empty():
+		world.flora.child_entered_tree.disconnect(_on_flora_child_entered)
+
+
+func _link_apple(apple: Apple3D) -> void:
+	if apples.has(apple):
+		return
+	apple.tree = self
+	apples.append(apple)
 
 
 func calculate_warp() -> void:

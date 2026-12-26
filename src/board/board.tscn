@@ -12,6 +12,14 @@ size = Vector3(0.28, 7.5, 1.41)
 [sub_resource type="BoxShape3D" id="BoxShape3D_irr3u"]
 size = Vector3(0.28, 7.5, 1.41)
 
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_irr3u"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:rotation")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+
 [node name="Board" type="RigidBody3D" unique_id=1973566815 groups=["persist"]]
 collision_layer = 32
 collision_mask = 63
@@ -25,3 +33,6 @@ mesh = SubResource("BoxMesh_irr3u")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1744464971]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.75, 0)
 shape = SubResource("BoxShape3D_irr3u")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_irr3u")

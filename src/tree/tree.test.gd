@@ -185,6 +185,29 @@ func test_persistence_round_trip_restores_tree_state() -> void:
 	assert_float(tree.age.age).is_equal(10.0)
 
 
+func test_load_post_ready_restores_saved_apple_links() -> void:
+	var tree: MarbleTree = _create_tree()
+	var apple: Apple3D = Apple3D.SCENE.instantiate()
+	apple.name = "SavedApple"
+	_world.flora.add_child(apple)
+
+	tree.load_post_ready({"apples": ["SavedApple"]})
+
+	assert_int(tree.apples.size()).is_equal(1)
+	assert_object(tree.apples[0]).is_same(apple)
+
+
+func test_load_post_ready_restores_apple_link_when_apple_arrives_later() -> void:
+	var tree: MarbleTree = _create_tree()
+	tree.load_post_ready({"apples": ["LateApple"]})
+	var apple: Apple3D = Apple3D.SCENE.instantiate()
+	apple.name = "LateApple"
+	_world.flora.add_child(apple)
+
+	assert_int(tree.apples.size()).is_equal(1)
+	assert_object(tree.apples[0]).is_same(apple)
+
+
 func test_calculate_warp_uses_closest_monument_and_resets_without_one() -> void:
 	var tree: MarbleTree = _create_tree()
 	var near_monument: WarpMonument = WarpMonument.SCENE.instantiate()
