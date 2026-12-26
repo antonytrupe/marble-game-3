@@ -21,21 +21,28 @@ var _session_player_ids: Dictionary = {}
 func _steam_signals() -> void:
 	if not use_steam:
 		return
-	Steam.lobby_created.connect(_on_lobby_created)
+	if not Steam.lobby_created.is_connected(_on_lobby_created):
+		Steam.lobby_created.connect(_on_lobby_created)
 # just for information
 #Steam.join_requested.connect(_on_lobby_join_requested)
 
 
 func _multiplayer_signals() -> void:
-	multiplayer.peer_connected.connect(_on_peer_connected)
-	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	if not multiplayer.peer_connected.is_connected(_on_peer_connected):
+		multiplayer.peer_connected.connect(_on_peer_connected)
+	if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected):
+		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 
 func _persistance_signals() -> void:
-	Persistance.load_started.connect(_clear_persisted_objects)
-	Persistance.load_object.connect(_load_object)
-	Persistance.load_finished.connect(_load_finished)
-	Persistance.entity_persisted.connect(_on_entity_persisted)
+	if not Persistance.load_started.is_connected(_clear_persisted_objects):
+		Persistance.load_started.connect(_clear_persisted_objects)
+	if not Persistance.load_object.is_connected(_load_object):
+		Persistance.load_object.connect(_load_object)
+	if not Persistance.load_finished.is_connected(_load_finished):
+		Persistance.load_finished.connect(_load_finished)
+	if not Persistance.entity_persisted.is_connected(_on_entity_persisted):
+		Persistance.entity_persisted.connect(_on_entity_persisted)
 
 
 func _load_finished() -> void:
@@ -144,6 +151,20 @@ func quit() -> void:
 	_persist()
 
 
+func leave_lobby_for_transition() -> void:
+	var previous_lobby_id: int = lobby_id
+	_persist()
+	lobby_id = 0
+	if multiplayer.has_multiplayer_peer():
+		var old_peer: MultiplayerPeer = multiplayer.multiplayer_peer
+		multiplayer.multiplayer_peer = null
+		old_peer.close()
+	if use_steam and previous_lobby_id > 0:
+		Steam.leaveLobby(previous_lobby_id)
+	connected_players.clear()
+	_session_player_ids.clear()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit()
@@ -179,7 +200,7 @@ func _on_lobby_created(result: int, lobby_id: int) -> void:
 	var set_relay: bool = Steam.allowP2PPacketRelay(true)
 	print("Allowing Steam to be relay backup: %s" % set_relay)
 
-	Steam.setRichPresence("connect", str(lobby_id))
+	Steam.setRichPresence("connect", "+connect_lobby %s" % lobby_id)
 
 	#set up the host player
 	_on_peer_connected(multiplayer.get_unique_id())

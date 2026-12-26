@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 
 # TestSuite generated from
 const __source: String = 'res://src/world/world.gd'
+const WorldScene: PackedScene = preload("res://src/world/world.tscn")
 
 var _game: Node
 
@@ -39,6 +40,30 @@ func _create_stub_world() -> StubWorld:
 		container.owner = world
 	_game.add_child(world)
 	return world
+
+
+func _assert_container_has_multiplayer_spawner(
+		spawner_name: String, container_name: String, expected_scene_count: int
+) -> void:
+	var world: World = auto_free(WorldScene.instantiate())
+	var spawner: MultiplayerSpawner = world.get_node(spawner_name) as MultiplayerSpawner
+
+	assert_that(spawner.spawn_path).is_equal(NodePath("../" + container_name))
+	assert_int(spawner.get_spawnable_scene_count()).is_equal(expected_scene_count)
+	for scene_index: int in range(spawner.get_spawnable_scene_count()):
+		assert_bool(ResourceLoader.exists(spawner.get_spawnable_scene(scene_index))).is_true()
+
+
+func test_flora_are_configured_for_multiplayer_spawning() -> void:
+	_assert_container_has_multiplayer_spawner("FloraSpawner", "Flora", 9)
+
+
+func test_fauna_are_configured_for_multiplayer_spawning() -> void:
+	_assert_container_has_multiplayer_spawner("FaunaMultiplayerSpawner", "Fauna", 1)
+
+
+func test_items_are_configured_for_multiplayer_spawning() -> void:
+	_assert_container_has_multiplayer_spawner("ItemsMultiplayerSpawner", "Items", 4)
 
 
 func test_get_ground_y() -> void:
