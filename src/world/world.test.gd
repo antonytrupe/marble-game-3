@@ -11,7 +11,11 @@ var _game: Node
 
 
 class StubWorld extends World:
+	var high_ground_for_positive_x: bool = false
+
 	func get_ground_y(_x: float, _z: float) -> float:
+		if high_ground_for_positive_x and _x > 0.0:
+			return 5.0
 		return 4.5
 
 
@@ -66,6 +70,34 @@ func test_underworld_raiser_only_moves_nodes_below_ground() -> void:
 
 	assert_float(first_node.position.y).is_equal(4.5)
 	assert_float(second_node.position.y).is_equal(20.0)
+
+
+func test_underworld_raiser_keeps_all_object_bounds_above_terrain() -> void:
+	var world: StubWorld = _create_stub_world()
+	world.high_ground_for_positive_x = true
+	var object: Node3D = Node3D.new()
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3.ONE * 2.0
+	mesh.mesh = box
+	object.add_child(mesh)
+	var body: StaticBody3D = StaticBody3D.new()
+	var collision_shape: CollisionShape3D = CollisionShape3D.new()
+	var collision_box: BoxShape3D = BoxShape3D.new()
+	collision_box.size = Vector3.ONE * 4.0
+	collision_shape.shape = collision_box
+	body.add_child(collision_shape)
+	object.add_child(body)
+	world.items.add_child(object)
+
+	world.underworld_raiser([object])
+
+	assert_float(object.global_position.y).is_equal_approx(7.0, 0.0001)
+	for x: float in [-2.0, 2.0]:
+		for y: float in [-2.0, 2.0]:
+			for z: float in [-2.0, 2.0]:
+				var point: Vector3 = collision_shape.global_transform * Vector3(x, y, z)
+				assert_bool(point.y >= world.get_ground_y(point.x, point.z)).is_true()
 
 
 func test_physics_process_recovers_objects_in_all_world_containers() -> void:
