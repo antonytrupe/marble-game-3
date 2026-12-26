@@ -200,7 +200,7 @@ func _on_lobby_created(result: int, lobby_id: int) -> void:
 	var set_relay: bool = Steam.allowP2PPacketRelay(true)
 	print("Allowing Steam to be relay backup: %s" % set_relay)
 
-	Steam.setRichPresence("connect", str(lobby_id))
+	Steam.setRichPresence("connect", "+connect_lobby %s" % lobby_id)
 
 	#set up the host player
 	_on_peer_connected(multiplayer.get_unique_id())
