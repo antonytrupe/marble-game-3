@@ -1,0 +1,5 @@
+﻿api_name (required; must match an api_name from the definitions CSV),field (name or description),english
+SENTIENT,name,Became Sentient
+SENTIENT,description,Became Sentient
+GODHOOD,name,You're a god
+GODHOOD,description,Now what?
