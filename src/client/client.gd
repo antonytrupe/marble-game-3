@@ -2,11 +2,13 @@ class_name Client
 extends Control
 
 signal current_character_updated(character: MarbleCharacter)
+signal lobby_join_status_changed(message: String, is_error: bool)
 
 const CLIENT_SETTINGS_PATH: String = "user://client_settings.cfg"
 const CAMERA_SETTINGS_SECTION_PREFIX: String = "camera."
 const HEALTH_SETTINGS_SECTION: String = "general"
 const SHOW_ALL_HEALTH_KEY: String = "show_all_health_indicators"
+const LOBBY_JOIN_TIMEOUT: float = 15.0
 
 @onready var server: Server = $/root/Game/Server
 @onready var world: World = $/root/Game/World
@@ -25,18 +27,24 @@ var _health_feedback_timer: Timer
 var show_all_health_indicators: bool = false
 
 var lobby_id: int
+var _pending_lobby_id: int = 0
+var _pending_lobby_name: String = ""
+var _lobby_join_timeout: Timer
 
 func debug(...args: Array) -> void:
 	Debug.debug.emit(args)
 
 
 func _steam_signals() -> void:
-	Steam.lobby_joined.connect(_on_lobby_joined)
+	if not Steam.lobby_joined.is_connected(_on_lobby_joined):
+		Steam.lobby_joined.connect(_on_lobby_joined)
 
 
 func _ready() -> void:
-	multiplayer.connected_to_server.connect(_on_connected_to_server)
-	multiplayer.server_disconnected.connect(_server_disconnected)
+	if not multiplayer.connected_to_server.is_connected(_on_connected_to_server):
+		multiplayer.connected_to_server.connect(_on_connected_to_server)
+	if not multiplayer.server_disconnected.is_connected(_server_disconnected):
+		multiplayer.server_disconnected.connect(_server_disconnected)
 	_steam_signals()
 	_client_settings.load(CLIENT_SETTINGS_PATH)
 	_settings_save_timer = Timer.new()
@@ -63,28 +71,166 @@ func _notification(what: int) -> void:
 
 
 @warning_ignore("shadowed_variable")
-func join_lobby(lobby_id: int) -> void:
-	#debug("Attempting to join lobby %s" % lobby_id)
-	# Make the lobby join request to Steam
-	Steam.joinLobby(lobby_id)
-#ui.visible=true
+func join_lobby(target_lobby_id: int, friend_name: String = "friend") -> bool:
+	if target_lobby_id <= 0:
+		_emit_lobby_join_status("This friend's lobby is not available to join.", true)
+		return false
+	if _pending_lobby_id > 0:
+		_emit_lobby_join_status("A lobby join is already in progress. Please wait.", true)
+		return false
+	if not _is_steam_running():
+		_emit_lobby_join_status("Steam is not available. Please start Steam and try again.", true)
+		return false
+	if target_lobby_id == lobby_id and multiplayer.has_multiplayer_peer():
+		_emit_lobby_join_status("You are already connected to this lobby.", false)
+		return false
+
+	_pending_lobby_id = target_lobby_id
+	_pending_lobby_name = friend_name
+	_leave_current_lobby_for_transition()
+	_start_lobby_join_timeout()
+	current_character = null
+	world.visible = false
+	main_menu.visible = true
+	_emit_lobby_join_status("Joining %s's Steam lobby..." % friend_name, false)
+	_request_steam_lobby_join(target_lobby_id)
+	return true
+
+
+func _is_steam_running() -> bool:
+	return Steam.isSteamRunning()
+
+
+func _request_steam_lobby_join(target_lobby_id: int) -> void:
+	Steam.joinLobby(target_lobby_id)
+
+
+func _leave_steam_lobby(target_lobby_id: int) -> void:
+	Steam.leaveLobby(target_lobby_id)
+
+
+func _get_steam_lobby_owner(target_lobby_id: int) -> int:
+	return Steam.getLobbyOwner(target_lobby_id)
+
+
+func _disconnect_multiplayer_peer() -> void:
+	if not multiplayer.has_multiplayer_peer():
+		return
+	var old_peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	multiplayer.multiplayer_peer = null
+	old_peer.close()
+
+
+func _leave_current_lobby_for_transition() -> void:
+	var previous_lobby_id: int = lobby_id
+	var server_lobby_id: int = server.lobby_id
+	if server_lobby_id > 0:
+		server.leave_lobby_for_transition()
+	else:
+		_disconnect_multiplayer_peer()
+		if previous_lobby_id > 0:
+			_leave_steam_lobby(previous_lobby_id)
+	if previous_lobby_id > 0 and previous_lobby_id != server_lobby_id:
+		if server_lobby_id > 0:
+			_leave_steam_lobby(previous_lobby_id)
+	lobby_id = 0
+
+
+func _emit_lobby_join_status(message: String, is_error: bool) -> void:
+	lobby_join_status_changed.emit(message, is_error)
+
+
+func _start_lobby_join_timeout() -> void:
+	if not _lobby_join_timeout:
+		_lobby_join_timeout = Timer.new()
+		_lobby_join_timeout.one_shot = true
+		_lobby_join_timeout.wait_time = LOBBY_JOIN_TIMEOUT
+		_lobby_join_timeout.timeout.connect(_on_lobby_join_timeout)
+		add_child(_lobby_join_timeout)
+	_lobby_join_timeout.start()
+
+
+func _stop_lobby_join_timeout() -> void:
+	if _lobby_join_timeout:
+		_lobby_join_timeout.stop()
+
+
+func _on_lobby_join_timeout() -> void:
+	if _pending_lobby_id > 0:
+		_fail_lobby_join("Steam did not respond to the lobby join request. Please refresh the friends list and try again.")
 
 
 @warning_ignore("shadowed_variable")
-func _on_lobby_joined(lobby_id: int, _permissions: int, _locked: bool, _response: int) -> void:
-	#debug("_on_lobby_joined")
-	if Steam.getLobbyOwner(lobby_id) == Steam.getSteamID():
-		# We're probably hosting so we can ignore this
-		#debug('this is us')
+func _on_lobby_joined(joined_lobby_id: int, _permissions: int, _locked: bool, response: int) -> void:
+	if _pending_lobby_id <= 0 or joined_lobby_id != _pending_lobby_id:
+		if response == Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS and joined_lobby_id != lobby_id:
+			if _get_steam_lobby_owner(joined_lobby_id) != Steam.getSteamID():
+				_leave_steam_lobby(joined_lobby_id)
+		return
+	_stop_lobby_join_timeout()
+	if response != Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS:
+		_fail_lobby_join(_lobby_join_failure_message(response))
 		return
 
-	# But if we're joining
+	var owner_id: int = _get_steam_lobby_owner(joined_lobby_id)
+	if owner_id <= 0:
+		_leave_steam_lobby(joined_lobby_id)
+		_fail_lobby_join("Your friend's lobby is no longer available.")
+		return
+	if owner_id == Steam.getSteamID():
+		_leave_steam_lobby(joined_lobby_id)
+		_fail_lobby_join("This lobby is owned by your account and cannot be joined as a friend session.")
+		return
+
+	var connection_error: Error = _connect_peer_to_lobby(joined_lobby_id)
+	if connection_error != OK:
+		_leave_steam_lobby(joined_lobby_id)
+		_fail_lobby_join("Could not connect to your friend's lobby (network error %d)." % connection_error)
+		return
+
+	var joined_friend_name: String = _pending_lobby_name
+	lobby_id = joined_lobby_id
+	_pending_lobby_id = 0
+	_pending_lobby_name = ""
+	_emit_lobby_join_status("Joined %s's lobby. Connecting to the game..." % joined_friend_name, false)
+
+
+func _connect_peer_to_lobby(target_lobby_id: int) -> Error:
 	var peer: SteamMultiplayerPeer = SteamMultiplayerPeer.new()
-	peer.debug_level = SteamMultiplayerPeer.DEBUG_LEVEL_PEER  # <- optional, adds info to log
-	peer.connect_to_lobby(lobby_id)
+	peer.debug_level = SteamMultiplayerPeer.DEBUG_LEVEL_PEER
+	var connection_error: Error = peer.connect_to_lobby(target_lobby_id)
+	if connection_error != OK:
+		peer.close()
+		return connection_error
 	multiplayer.multiplayer_peer = peer
-	self.lobby_id = lobby_id
-	Steam.setRichPresence("connect", "+connect_lobby %s" % lobby_id)
+	return OK
+
+
+func _lobby_join_failure_message(response: int) -> String:
+	match response:
+		2:
+			return "Your friend's lobby is no longer available."
+		3:
+			return "Steam did not allow you to join your friend's lobby."
+		4:
+			return "Your friend's lobby is full."
+		6:
+			return "You are not allowed to join your friend's lobby."
+		_:
+			return "Could not join your friend's lobby (Steam error %d)." % response
+
+
+func _fail_lobby_join(message: String) -> void:
+	_stop_lobby_join_timeout()
+	_pending_lobby_id = 0
+	_pending_lobby_name = ""
+	lobby_id = 0
+	current_character = null
+	main_menu.visible = true
+	visible = false
+	world.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_emit_lobby_join_status(message, true)
 
 
 func is_server() -> bool:
@@ -477,8 +623,12 @@ func _on_connected_to_server() -> void:
 
 
 func _server_disconnected() -> void:
-	#debug("_server_disconnected")
-	Steam.leaveLobby(lobby_id)
+	if _pending_lobby_id > 0:
+		return
+	if lobby_id > 0:
+		_leave_steam_lobby(lobby_id)
+	lobby_id = 0
+	current_character = null
 	main_menu.visible = true
 	visible = false
 	world.visible = false
