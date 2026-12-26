@@ -211,6 +211,19 @@ func test_pick_up_trinket_right_hand_rotation_alignment() -> void:
 	assert_that(trinket.global_transform.basis).is_equal(instance.inventory_right_marker.global_transform.basis)
 
 
+func test_pick_up_and_drop_preserve_object_scale() -> void:
+	var item: RigidBody3D = auto_free(RigidBody3D.new())
+	add_child(item)
+	item.scale = Vector3.ONE * 0.4
+
+	var result: Dictionary = instance.pick_up(MarbleCharacter.INTERACT.RIGHT, [item], Vector3.ZERO)
+
+	assert_bool(result["success"]).is_true()
+	assert_that(item.scale).is_equal(Vector3.ONE * 0.4)
+	instance._handle_drop(MarbleCharacter.INTERACT.RIGHT)
+	assert_that(item.scale).is_equal(Vector3.ONE * 0.4)
+
+
 func test_transfer_trinket_from_character_to_character() -> void:
 	var receiver: MarbleCharacter = auto_free(MarbleCharacterScene.instantiate())
 	add_child(receiver)

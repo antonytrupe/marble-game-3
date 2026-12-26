@@ -74,6 +74,28 @@ func test_chop_rejects_tree_that_is_already_felled() -> void:
 	assert_float(tree.chop_progress).is_equal(1.0)
 
 
+func test_chopping_tree_spawns_log_with_tree_size() -> void:
+	var tree: MarbleTree = _create_tree()
+	tree.tree_size = 0.4
+	tree.chop_progress = 0.99
+
+	var result: Dictionary = tree.chop(MarbleCharacter.INTERACT.RIGHT, [])
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	var log: MarbleLog
+	for child: Node in _world.flora.get_children():
+		if child is MarbleLog:
+			log = child as MarbleLog
+
+	assert_bool(result["success"]).is_true()
+	assert_object(log).is_not_null()
+	assert_float(log.log_scale).is_equal_approx(0.4, 0.0001)
+	assert_float(log.scale.x).is_equal_approx(0.4, 0.0001)
+	assert_float(log.scale.y).is_equal_approx(0.4, 0.0001)
+	assert_float(log.scale.z).is_equal_approx(0.4, 0.0001)
+
+
 func test_chop_progress_is_available_only_as_an_object_verb() -> void:
 	var tree: MarbleTree = auto_free(MarbleTree.new())
 	assert_int(tree.get_object_verbs([Action.Verb.CHOP]).size()).is_equal(1)

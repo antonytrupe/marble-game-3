@@ -267,6 +267,9 @@ func pick_up(hand: INTERACT, entities: Array, collision_point: Vector3) -> Dicti
 			# Move the object so the point of collision is at the hand marker, and align rotation with hand
 			var local_collision_point: Vector3 = entity.to_local(collision_point)
 			var target_transform: Transform3D = hand_marker.global_transform
+			var entity_scale: Vector3 = entity.global_transform.basis.get_scale()
+			if not entity_scale.is_equal_approx(Vector3.ONE):
+				target_transform.basis = target_transform.basis.orthonormalized().scaled(entity_scale)
 			var world_offset: Vector3 = target_transform.basis * local_collision_point
 			target_transform.origin = hand_marker.global_position - world_offset
 			entity.global_transform = target_transform
