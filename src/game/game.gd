@@ -25,6 +25,7 @@ func _quit_tree(tree: Object) -> void:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	_report_steam_status(Steam.isSteamRunning())
+	debug("Steam app ID: ", Steam.getAppID())
 
 	var build_number_path: String = "res://build_number.txt"  # The path to your file in the Godot project
 	_report_version("Build Version: ", read_text_file(build_number_path))

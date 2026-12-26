@@ -7,7 +7,7 @@ class MainMenuWithFriends extends MainMenu:
 	var friend_lobby_is_current: bool = true
 	var query_error: String = ""
 
-	func get_friends_in_game() -> Array:
+	func get_friends_in_game(_request_rich_presence: bool = true) -> Array:
 		_friend_query_error = query_error
 		return friends
 
@@ -146,6 +146,42 @@ func test_show_friends_reports_steam_query_error_instead_of_empty_state() -> voi
 
 	assert_int(friends_container.get_child_count()).is_equal(1)
 	assert_str((friends_container.get_child(0) as Label).text).is_equal(main_menu.query_error)
+
+
+func test_friend_with_connect_rich_presence_is_listed_when_game_info_is_missing() -> void:
+	var main_menu: MainMenu = auto_free(MainMenu.new())
+	var friend: Dictionary = main_menu._friend_entry_from_game_data(
+		42, "Alice", {}, "+connect_lobby 1234", 4041750
+	)
+
+	assert_that(friend).is_equal(
+		{"name": "Alice", "id": 42, "lobby_id": 1234, "joinable": true}
+	)
+
+
+func test_friend_lobby_uses_game_info_before_rich_presence_fallback() -> void:
+	var main_menu: MainMenu = auto_free(MainMenu.new())
+	var friend: Dictionary = main_menu._friend_entry_from_game_data(
+		42, "Alice", {"id": 4041750, "lobby": 1234}, "+connect_lobby 5678", 4041750
+	)
+
+	assert_int(friend.lobby_id).is_equal(1234)
+
+
+func test_friend_from_different_app_is_not_listed_even_with_connect_presence() -> void:
+	var main_menu: MainMenu = auto_free(MainMenu.new())
+	var friend: Dictionary = main_menu._friend_entry_from_game_data(
+		42, "Alice", {"id": 4041660, "lobby": 1234}, "+connect_lobby 5678", 4041750
+	)
+
+	assert_that(friend).is_empty()
+
+
+func test_invalid_connect_presence_does_not_produce_a_joinable_lobby() -> void:
+	var main_menu: MainMenu = auto_free(MainMenu.new())
+
+	assert_int(main_menu._lobby_id_from_connect_string("+connect_lobby unknown")).is_equal(0)
+	assert_int(main_menu._lobby_id_from_connect_string("+join_lobby 1234")).is_equal(0)
 
 
 func test_show_friends_displays_empty_state_when_friend_has_no_visible_lobby() -> void:
