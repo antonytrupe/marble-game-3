@@ -84,6 +84,7 @@ func _on_lobby_joined(lobby_id: int, _permissions: int, _locked: bool, _response
 	peer.connect_to_lobby(lobby_id)
 	multiplayer.multiplayer_peer = peer
 	self.lobby_id = lobby_id
+	Steam.setRichPresence("connect", "+connect_lobby %s" % lobby_id)
 
 
 func is_server() -> bool:
