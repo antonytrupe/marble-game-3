@@ -6,8 +6,37 @@ extends GdUnitTestSuite
 @warning_ignore('return_value_discarded')
 
 class TestableClient extends Client:
+	var steam_running: bool = true
+	var requested_lobbies: Array[int] = []
+	var left_lobbies: Array[int] = []
+	var connected_lobbies: Array[int] = []
+	var resolved_lobbies: Array[int] = []
+	var disconnect_count: int = 0
+	var lobby_owner: int = 123
+	var peer_connection_error: Error = OK
+
 	func _ready() -> void:
 		pass
+
+	func _is_steam_running() -> bool:
+		return steam_running
+
+	func _request_steam_lobby_join(target_lobby_id: int) -> void:
+		requested_lobbies.append(target_lobby_id)
+
+	func _leave_steam_lobby(target_lobby_id: int) -> void:
+		left_lobbies.append(target_lobby_id)
+
+	func _disconnect_multiplayer_peer() -> void:
+		disconnect_count += 1
+
+	func _get_steam_lobby_owner(target_lobby_id: int) -> int:
+		resolved_lobbies.append(target_lobby_id)
+		return lobby_owner
+
+	func _connect_peer_to_lobby(target_lobby_id: int) -> Error:
+		connected_lobbies.append(target_lobby_id)
+		return peer_connection_error
 
 
 class TargetCharacterRayCast extends CharacterRayCast:
@@ -443,10 +472,135 @@ func test_set_current_character_waits_for_character_to_spawn() -> void:
 func test_steam_signals_connect_lobby_joined_handler() -> void:
 	var was_connected: bool = Steam.lobby_joined.is_connected(client._on_lobby_joined)
 	client._steam_signals()
+	client._steam_signals()
 
 	assert_bool(Steam.lobby_joined.is_connected(client._on_lobby_joined)).is_true()
 	if not was_connected:
 		Steam.lobby_joined.disconnect(client._on_lobby_joined)
+
+
+func test_joining_friend_leaves_current_lobby_and_connects_to_target() -> void:
+	var test_client: TestableClient = client as TestableClient
+	client.lobby_id = 456
+	client.current_character = first_character
+	var statuses: Array[Dictionary] = []
+	client.lobby_join_status_changed.connect(
+		func(message: String, is_error: bool) -> void:
+			statuses.append({"message": message, "is_error": is_error})
+	)
+
+	assert_bool(client.join_lobby(1234, "Alice")).is_true()
+	assert_that(test_client.left_lobbies).is_equal([456])
+	assert_int(test_client.disconnect_count).is_equal(1)
+	assert_that(test_client.requested_lobbies).is_equal([1234])
+	assert_int(client.lobby_id).is_equal(0)
+	assert_that(client.current_character).is_null()
+
+	client._on_lobby_joined(1234, 0, false, Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS)
+
+	assert_that(test_client.connected_lobbies).is_equal([1234])
+	assert_that(test_client.resolved_lobbies).is_equal([1234])
+	assert_int(client.lobby_id).is_equal(1234)
+	assert_int(client._pending_lobby_id).is_equal(0)
+	assert_bool(statuses.back().is_error).is_false()
+
+
+func test_unavailable_lobby_is_rejected_without_leaving_current_session() -> void:
+	var test_client: TestableClient = client as TestableClient
+	client.lobby_id = 456
+	var statuses: Array[Dictionary] = []
+	client.lobby_join_status_changed.connect(
+		func(message: String, is_error: bool) -> void:
+			statuses.append({"message": message, "is_error": is_error})
+	)
+
+	assert_bool(client.join_lobby(0, "Alice")).is_false()
+
+	assert_that(test_client.requested_lobbies).is_empty()
+	assert_that(test_client.left_lobbies).is_empty()
+	assert_int(client.lobby_id).is_equal(456)
+	assert_bool(statuses.back().is_error).is_true()
+	assert_str(statuses.back().message).contains("not available")
+
+
+func test_failed_lobby_callback_returns_to_menu_with_clear_feedback() -> void:
+	var test_client: TestableClient = client as TestableClient
+	client.main_menu.visible = false
+	client.visible = true
+	client.world.visible = true
+	var statuses: Array[Dictionary] = []
+	client.lobby_join_status_changed.connect(
+		func(message: String, is_error: bool) -> void:
+			statuses.append({"message": message, "is_error": is_error})
+	)
+
+	client.join_lobby(1234, "Alice")
+	client._on_lobby_joined(1234, 0, false, 4)
+
+	assert_int(client.lobby_id).is_equal(0)
+	assert_int(client._pending_lobby_id).is_equal(0)
+	assert_bool(client.main_menu.visible).is_true()
+	assert_bool(client.visible).is_false()
+	assert_bool(client.world.visible).is_false()
+	assert_bool(statuses.back().is_error).is_true()
+	assert_str(statuses.back().message).contains("full")
+	assert_that(test_client.connected_lobbies).is_empty()
+
+
+func test_peer_setup_failure_leaves_joined_lobby_and_reports_error() -> void:
+	var test_client: TestableClient = client as TestableClient
+	test_client.peer_connection_error = ERR_CANT_CONNECT
+	var statuses: Array[Dictionary] = []
+	client.lobby_join_status_changed.connect(
+		func(message: String, is_error: bool) -> void:
+			statuses.append({"message": message, "is_error": is_error})
+	)
+
+	client.join_lobby(1234, "Alice")
+	client._on_lobby_joined(1234, 0, false, Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS)
+
+	assert_int(client.lobby_id).is_equal(0)
+	assert_int(client._pending_lobby_id).is_equal(0)
+	assert_that(test_client.left_lobbies).is_equal([1234])
+	assert_bool(statuses.back().is_error).is_true()
+	assert_str(statuses.back().message).contains("Could not connect")
+
+
+func test_join_timeout_clears_pending_state_and_late_success_is_left() -> void:
+	var test_client: TestableClient = client as TestableClient
+	var statuses: Array[Dictionary] = []
+	client.lobby_join_status_changed.connect(
+		func(message: String, is_error: bool) -> void:
+			statuses.append({"message": message, "is_error": is_error})
+	)
+
+	client.join_lobby(1234, "Alice")
+	client._on_lobby_join_timeout()
+	client._on_lobby_joined(1234, 0, false, Steam.CHAT_ROOM_ENTER_RESPONSE_SUCCESS)
+
+	assert_int(client._pending_lobby_id).is_equal(0)
+	assert_int(client.lobby_id).is_equal(0)
+	assert_that(test_client.connected_lobbies).is_empty()
+	assert_that(test_client.left_lobbies).is_equal([1234])
+	assert_bool(statuses.back().is_error).is_true()
+	assert_str(statuses.back().message).contains("did not respond")
+
+
+func test_repeated_lobby_join_attempts_do_not_issue_duplicate_requests() -> void:
+	var test_client: TestableClient = client as TestableClient
+	var statuses: Array[Dictionary] = []
+	client.lobby_join_status_changed.connect(
+		func(message: String, is_error: bool) -> void:
+			statuses.append({"message": message, "is_error": is_error})
+	)
+
+	assert_bool(client.join_lobby(1234, "Alice")).is_true()
+	assert_bool(client.join_lobby(5678, "Bob")).is_false()
+
+	assert_that(test_client.requested_lobbies).is_equal([1234])
+	assert_int(client._pending_lobby_id).is_equal(1234)
+	assert_bool(statuses.back().is_error).is_true()
+	assert_str(statuses.back().message).contains("already in progress")
 
 
 func test_notification_ignores_unrelated_notifications_and_saves_on_close_request() -> void:

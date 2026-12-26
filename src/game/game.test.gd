@@ -118,17 +118,19 @@ func test_connect_lobby_handles_invalid_and_valid_command_arguments() -> void:
 	var main_menu: MarbleWindow = mock(MarbleWindow)
 	game.client = client
 	game.main_menu = main_menu
+	main_menu.visible = true
+	client.visible = false
 
 	game._handle_connect_lobby([])
 	game._handle_connect_lobby(["other", "123"])
 	assert_bool(main_menu.visible).is_true()
-	assert_bool(client.visible).is_true()
+	assert_bool(client.visible).is_false()
 
 	game._handle_connect_lobby(["+connect_lobby", "123"])
 
 	verify(client).join_lobby(123)
-	assert_bool(main_menu.visible).is_false()
-	assert_bool(client.visible).is_true()
+	assert_bool(main_menu.visible).is_true()
+	assert_bool(client.visible).is_false()
 
 
 func test_process_runs_steam_callbacks_and_non_close_notification_is_ignored() -> void:

@@ -9,6 +9,8 @@ extends Node
 @onready var friends_scroll: ScrollContainer = %FriendsScroll
 @onready var settings_window: MarbleWindow = %SettingsWindow
 var button_hover_style: StyleBoxFlat
+var friend_status_label: Label
+var _friend_query_error: String = ""
 
 func _ready() -> void:
 	button_hover_style = StyleBoxFlat.new()
@@ -19,6 +21,8 @@ func _ready() -> void:
 
 	for button: Button in main_menu.find_children("*", "Button", true, false):
 		_style_button_hover(button)
+	if client and not client.lobby_join_status_changed.is_connected(_on_lobby_join_status_changed):
+		client.lobby_join_status_changed.connect(_on_lobby_join_status_changed)
 
 
 func _style_button_hover(button: Button) -> void:
@@ -47,6 +51,16 @@ func _on_close_settings_button_pressed() -> void:
 
 func get_friends_in_game() -> Array:
 	var friends_playing_this_game: Array = []
+	_friend_query_error = ""
+	if not Steam.isSteamRunning():
+		_friend_query_error = "Steam is not running. Start Steam and try again."
+		return friends_playing_this_game
+	var init_result: Dictionary = Steam.get_steam_init_result()
+	if int(init_result.get("status", -1)) != Steam.STEAM_API_INIT_RESULT_OK:
+		var init_error: String = str(init_result.get("verbal", "Unknown Steam initialization error"))
+		_friend_query_error = "Steam API failed to initialize: %s" % init_error
+		debug("Steam API initialization failed: ", init_result)
+		return friends_playing_this_game
 	var friend_count: int = Steam.getFriendCount(Steam.FRIEND_FLAG_IMMEDIATE)
 	var app_id: int = Steam.getAppID()
 	#debug("app_id:",app_id)
@@ -61,10 +75,12 @@ func get_friends_in_game() -> Array:
 			# Optional: Check if they are playing YOUR specific game
 			if game_info["id"] == app_id:
 				var friend_name: String = Steam.getFriendPersonaName(steam_id)
+				var lobby_id: int = int(game_info.get("lobby", 0))
 				friends_playing_this_game.append(
 						{"name": friend_name,
 							"id": steam_id,
-							"lobby_id": game_info.get("lobby", 0)  # Get lobby ID if available
+							"lobby_id": lobby_id,
+							"joinable": lobby_id > 0
 						})
 
 	#debug(friends_playing_this_game)
@@ -77,34 +93,29 @@ func _on_show_friends_button_pressed() -> void:
 	for child: Node in join_friends_container.get_children():
 		join_friends_container.remove_child(child)
 		child.queue_free()
-
-	var has_joinable_friends := false
+	friend_status_label = null
 
 	for friend: Dictionary in friends:
 		var lobby_id: Variant = friend.get("lobby_id", 0)
-		if typeof(lobby_id) != TYPE_INT or lobby_id <= 0:
-			continue
-		# 1. Create the button instance
+		var has_lobby: bool = typeof(lobby_id) == TYPE_INT and lobby_id > 0
+		var joinable: bool = bool(friend.get("joinable", has_lobby)) and has_lobby
 		var my_button: Button = Button.new()
-
-		# 2. Set properties (Text, Size, Position)
-		my_button.text = "Join %s" % friend.name
+		my_button.text = "Join %s" % friend.name if joinable else "%s — Not joinable" % friend.name
+		my_button.disabled = not joinable
 		my_button.custom_minimum_size = Vector2(280, 40)
 		my_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		my_button.tooltip_text = "Joinable Steam lobby" if joinable else "This friend has no joinable Steam lobby."
 		_style_button_hover(my_button)
-		#my_button.position = Vector2(100, 100)
-		#my_button.custom_minimum_size = Vector2(200, 50)
-
-		# 3. Connect the "pressed" signal to a function
-		my_button.pressed.connect(_on_join_friend_button_pressed.bind(friend))
-
-		# 4. Add it to the current node
+		if joinable:
+			my_button.pressed.connect(_on_join_friend_button_pressed.bind(friend))
 		join_friends_container.add_child(my_button)
-		has_joinable_friends = true
 
-	if not has_joinable_friends:
+	if friends.is_empty():
 		var empty_label: Label = Label.new()
-		empty_label.text = "No friends are currently joinable."
+		if _friend_query_error.is_empty():
+			empty_label.text = "Steam reports no friends currently playing this game. Friends must be online and have game details visible."
+		else:
+			empty_label.text = _friend_query_error
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		join_friends_container.add_child(empty_label)
 
@@ -112,9 +123,44 @@ func _on_show_friends_button_pressed() -> void:
 
 
 func _on_join_friend_button_pressed(friend: Dictionary) -> void:
-	#debug(friend)
-	var lobby_id: int = int(friend.lobby_id)
-	client.join_lobby(lobby_id)
+	var lobby_id: int = int(friend.get("lobby_id", 0))
+	var friend_name: String = str(friend.get("name", "friend"))
+	if lobby_id <= 0 or not bool(friend.get("joinable", true)):
+		_show_friend_status("%s's session is not currently joinable." % friend_name, true)
+		return
+	if not _friend_lobby_is_current(friend):
+		_show_friend_status("%s is no longer in a joinable lobby. Refresh the friends list and try again." % friend_name, true)
+		return
+	client.join_lobby(lobby_id, friend_name)
+
+
+func _friend_lobby_is_current(friend: Dictionary) -> bool:
+	var friend_id: int = int(friend.get("id", 0))
+	if friend_id <= 0:
+		return true
+	var game_info: Dictionary = Steam.getFriendGamePlayed(friend_id)
+	return (
+		game_info.has("id")
+		and int(game_info.get("id", 0)) == Steam.getAppID()
+		and int(game_info.get("lobby", 0)) == int(friend.get("lobby_id", 0))
+	)
+
+
+func _on_lobby_join_status_changed(message: String, is_error: bool) -> void:
+	_show_friend_status(message, is_error)
+
+
+func _show_friend_status(message: String, is_error: bool) -> void:
+	if not is_instance_valid(friend_status_label):
+		friend_status_label = Label.new()
+		friend_status_label.name = "FriendJoinStatus"
+		friend_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		friend_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		join_friends_container.add_child(friend_status_label)
+	friend_status_label.text = message
+	friend_status_label.add_theme_color_override(
+		"font_color", Color(1.0, 0.55, 0.45) if is_error else Color(0.82, 1.0, 0.96)
+	)
 
 
 func _on_load_game_button_pressed() -> void:

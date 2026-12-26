@@ -50,9 +50,8 @@ func _report_version(label: String, version: String) -> void:
 func _handle_connect_lobby(command_args: Array) -> void:
 	if command_args.size() >= 2 and command_args[0] == "+connect_lobby":
 		var lobby_id: int = int(command_args[1])
+		main_menu.visible = true
 		client.join_lobby(lobby_id)
-		main_menu.visible = false
-		client.visible = true
 
 
 func _process(_delta: float) -> void:
