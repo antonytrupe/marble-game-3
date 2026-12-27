@@ -614,7 +614,7 @@ func test_notification_ignores_unrelated_notifications_and_saves_on_close_reques
 	assert_bool(client._settings_dirty).is_false()
 
 
-func test_connecting_to_server_shows_client_and_world_and_hides_menu() -> void:
+func test_connecting_to_server_keeps_world_hidden_until_character_is_ready() -> void:
 	var server: Server = mock(Server)
 	client.server = server
 	client.main_menu.visible = true
@@ -626,9 +626,19 @@ func test_connecting_to_server_shows_client_and_world_and_hides_menu() -> void:
 
 	assert_bool(client.main_menu.visible).is_false()
 	assert_bool(client.visible).is_true()
-	assert_bool(client.world.visible).is_true()
+	assert_bool(client.world.visible).is_false()
 	assert_bool(client.crosshairs.visible).is_true()
 	verify(server).request_current_character.rpc_id(1)
+
+
+func test_setting_current_character_reveals_world_after_character_is_ready() -> void:
+	first_character.reparent(client.world.characters)
+	client.world.visible = false
+
+	await client.set_current_character(first_character.name)
+
+	assert_bool(client.world.visible).is_true()
+	assert_object(client.current_character).is_same(first_character)
 
 
 func test_server_disconnected_leaves_lobby_and_returns_to_menu() -> void:

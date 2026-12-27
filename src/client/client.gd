@@ -439,6 +439,7 @@ func set_current_character(character_id: String) -> void:
 	_restore_camera_state(_client_settings, current_character)
 	_update_current_health_display()
 	_refresh_health_indicators()
+	world.visible = true
 	current_character_updated.emit(current_character)
 
 
@@ -619,7 +620,6 @@ func _save_client_settings() -> void:
 func _on_connected_to_server() -> void:
 	main_menu.visible = false
 	show_game_ui()
-	world.visible = true
 	server.request_current_character.rpc_id(1)
 
 #debug("_on_connected_to_server")
