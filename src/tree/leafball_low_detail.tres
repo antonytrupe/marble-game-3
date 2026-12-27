@@ -1,4 +1,4 @@
-[gd_resource type="SphereMesh" format=3]
+[gd_resource type="SphereMesh" format=3 uid="uid://m3ia5lc8b4d4"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_low_detail"]
 albedo_color = Color(0.05882353, 0.24705882, 0.1254902, 1)
