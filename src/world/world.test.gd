@@ -7,6 +7,7 @@ extends GdUnitTestSuite
 # TestSuite generated from
 const __source: String = 'res://src/world/world.gd'
 const WorldScene: PackedScene = preload("res://src/world/world.tscn")
+const TREE_VISUAL_BATCH_SCRIPT: Script = preload("res://src/tree/tree_visual_batch.gd")
 
 var _game: Node
 
@@ -54,6 +55,15 @@ func test_flora_are_configured_for_multiplayer_spawning() -> void:
 	_assert_container_has_multiplayer_spawner("FloraSpawner", "Flora", 9)
 
 
+func test_tree_visual_batch_is_a_static_world_child() -> void:
+	var world: World = auto_free(WorldScene.instantiate())
+	var tree_visual_batch: Node = world.get_node_or_null("TreeVisualBatch")
+
+	assert_object(tree_visual_batch).is_not_null()
+	assert_bool(tree_visual_batch.get_parent() == world).is_true()
+	assert_that(tree_visual_batch.get_script()).is_equal(TREE_VISUAL_BATCH_SCRIPT)
+
+
 func test_fauna_are_configured_for_multiplayer_spawning() -> void:
 	_assert_container_has_multiplayer_spawner("FaunaMultiplayerSpawner", "Fauna", 1)
 
@@ -91,6 +101,17 @@ func test_underworld_raiser_only_moves_nodes_below_ground() -> void:
 
 	assert_float(first_node.position.y).is_equal(4.5)
 	assert_float(second_node.position.y).is_equal(20.0)
+
+
+func test_underworld_raiser_does_not_move_tree_visual_batch() -> void:
+	var world: StubWorld = _create_stub_world()
+	var tree_visual_batch: Node3D = Node3D.new()
+	tree_visual_batch.set_script(TREE_VISUAL_BATCH_SCRIPT)
+	world.add_child(tree_visual_batch)
+
+	world.underworld_raiser([tree_visual_batch])
+
+	assert_float(tree_visual_batch.global_position.y).is_equal_approx(0.0, 0.0001)
 
 
 func test_physics_process_recovers_objects_in_all_world_containers() -> void:

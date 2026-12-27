@@ -4,6 +4,15 @@ extends StaticBody3D
 
 const APPLE_SCENE: PackedScene = preload("res://src/apple/apple_3d.tscn")
 const SCENE: PackedScene = preload("res://src/tree/tree.tscn")
+const LEAF_MESH: SphereMesh = preload("res://src/tree/leafball.tres")
+const TRUNK_STAGE_COUNT: int = 11
+const LEAF_POSITIONS: Array[Vector3] = [
+	Vector3(-3.0, 11.0, 0.0),
+	Vector3(0.0, 11.0, -2.5),
+	Vector3(2.5, 11.0, 0.0),
+	Vector3(0.0, 11.0, 2.5),
+	Vector3(0.0, 13.0, 0.0),
+]
 
 @export var maturity: int = MarbleAge.SECONDS_IN_YEAR * 8
 @export var warp_speed: float = 1
@@ -21,28 +30,27 @@ var _base_trunk_collision_y: float
 var _base_warp_detector_radius: float
 var _base_highlight_y: float
 
-@onready var meshes: Array[MeshInstance3D] = [
-	%TrunkMesh0, %TrunkMesh1, %TrunkMesh2, %TrunkMesh3, %TrunkMesh4, %TrunkMesh5,
-	%TrunkMesh6, %TrunkMesh7, %TrunkMesh8, %TrunkMesh9, %TrunkMesh10,
-	]
 @onready var age: MarbleAge = %MarbleAge
 @onready var tree_visuals: Node3D = %TreeVisuals
+@onready var stump_mesh: MeshInstance3D = $TreeVisuals/StumpMesh
 @onready var warp_detector: WarpDetector = $WarpDetectorArea3D
 @onready var warp_detector_collision: CollisionShape3D = $WarpDetectorArea3D/WarpDetectorCollisionShape3D
 @onready var label_3d: Label3D = %Label3D
 @onready var flora: Node = $/root/Game/World/Flora
-@onready var left_leaves: MeshInstance3D = %LeftLeaves
-@onready var front_leaves: MeshInstance3D = %FrontLeaves
-@onready var right_leaves: MeshInstance3D = %RightLeaves
-@onready var back_leaves: MeshInstance3D = %BackLeaves
 @onready var trunk_collision: CollisionShape3D = %TrunkCollision
 @onready var highlight_mesh: MeshInstance3D = %HighlightMeshInstance3D
 @onready var server: Server = $/root/Game/Server
 @onready var world: World = $/root/Game/World
 @onready var growth_timer: Timer = $GrowthTimer
+var _tree_visual_batch: Node
 
 
 func _ready() -> void:
+	stump_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	set_notify_transform(true)
+	_tree_visual_batch = world.get_node("TreeVisualBatch")
+	_tree_visual_batch.call("register_tree", self)
+
 	var trunk_shape: CylinderShape3D = trunk_collision.shape as CylinderShape3D
 	var warp_shape: SphereShape3D = warp_detector_collision.shape as SphereShape3D
 	_base_trunk_height = trunk_shape.height
@@ -57,6 +65,16 @@ func _ready() -> void:
 		# This prevents all trees from updating on the exact same frame, spreading the load.
 		growth_timer.start(randf_range(0.0, growth_timer.wait_time))
 	update_visuals()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_tree_visual_batch):
+		_tree_visual_batch.call("unregister_tree", self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and is_instance_valid(_tree_visual_batch):
+		_tree_visual_batch.call("update_tree", self)
 
 
 func update_visuals() -> void:
@@ -86,6 +104,12 @@ func _apply_tree_size() -> void:
 	warp_shape.radius = _base_warp_detector_radius * tree_size
 	highlight_mesh.position.y = _base_highlight_y * tree_size
 	highlight_mesh.scale = size_vector
+	if is_instance_valid(_tree_visual_batch):
+		_tree_visual_batch.call("update_tree", self)
+
+
+func get_leaf_global_transform(leaf_index: int) -> Transform3D:
+	return tree_visuals.global_transform * Transform3D(Basis.IDENTITY, LEAF_POSITIONS[leaf_index])
 
 
 func _on_growth_timer_timeout() -> void:
@@ -116,17 +140,16 @@ func _check_for_turn_updates() -> void:
 
 
 func _set_chop_stage(v: int) -> void:
-	if is_node_ready():
-		meshes[chop_stage].visible = false
 	chop_stage = v
-	if chop_stage < meshes.size() and is_node_ready():
-		meshes[chop_stage].visible = true
+	if is_node_ready():
+		if is_instance_valid(_tree_visual_batch):
+			_tree_visual_batch.call("update_tree", self)
 
 
 func can_perform_action(verb: Action.Verb) -> Dictionary:
 	if verb != Action.Verb.CHOP:
 		return Action.make_result(false, [], Action.REASON_UNSUPPORTED_ACTION)
-	if chop_progress >= 1.0 or (not meshes.is_empty() and chop_stage >= meshes.size()):
+	if chop_progress >= 1.0 or chop_stage >= TRUNK_STAGE_COUNT:
 		return Action.make_result(false, [], Action.REASON_TREE_ALREADY_FELLED)
 	return Action.make_result(true)
 
@@ -143,11 +166,11 @@ func chop(_hand: MarbleCharacter.INTERACT, _o: Array) -> Dictionary:
 	chop_progress += 1.0 / total_chops
 
 	chop_progress = clampf(chop_progress, 0.0, 1.0)
-	chop_stage = floori(chop_progress * (meshes.size() - 0))
+	chop_stage = floori(chop_progress * TRUNK_STAGE_COUNT)
 	#if chop_stage < meshes.size():
 		#chop_stage += 1
 
-	if chop_stage >= meshes.size():
+	if chop_stage >= TRUNK_STAGE_COUNT:
 		#spawn stump and log
 		server.spawn_stump(position, tree_size)
 		server.spawn_log(position + Vector3(0, 1, 0) * tree_size, tree_size)
@@ -174,24 +197,24 @@ func _add_apple() -> void:
 	var y: float = randf_range(-1.0, 1.0)
 	var z: float = randf_range(-1.0, 1.0)
 	var p: Vector3 = Vector3(x, y, z).normalized()
-	var leaf_radius: float = left_leaves.mesh.radius * tree_size
-
 	var apple: Apple3D = APPLE_SCENE.instantiate()
 	apple.name = apple.name + "%010d" % randi()
 	apple.tree = self
+	var leaf_index: int
 	match randi_range(0, 3):
 		0:
 			p.x = - abs(p.x)
-			apple.position = left_leaves.global_position + p * leaf_radius
+			leaf_index = 0
 		1:
 			p.x = abs(p.x)
-			apple.position = right_leaves.global_position + p * leaf_radius
+			leaf_index = 2
 		2:
 			p.z = - abs(p.z)
-			apple.position = front_leaves.global_position + p * leaf_radius
+			leaf_index = 1
 		3:
 			p.z = abs(p.z)
-			apple.position = back_leaves.global_position + p * leaf_radius
+			leaf_index = 3
+	apple.position = tree_visuals.to_global(LEAF_POSITIONS[leaf_index]) + p * LEAF_MESH.radius * tree_size
 	flora.add_child(apple)
 	apples.append(apple)
 

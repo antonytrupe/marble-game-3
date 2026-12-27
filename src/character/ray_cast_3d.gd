@@ -41,6 +41,7 @@ func set_raycast_active(active: bool) -> void:
 
 func _set_highlight(mesh: MeshInstance3D, value: float) -> void:
 	# Use set_shader_parameter to toggle the effect
+	mesh.visible = value > 0.0
 	var mat: ShaderMaterial = mesh.mesh.material as ShaderMaterial
 	#print(mat)
 	if mat:
