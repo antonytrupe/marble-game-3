@@ -1,6 +1,8 @@
 class_name MarbleTreeTest
 extends GdUnitTestSuite
 
+const TREE_VISUAL_BATCH_SCRIPT: Script = preload("res://src/tree/tree_visual_batch.gd")
+
 var _game: Node
 var _world: World
 
@@ -23,6 +25,10 @@ func _create_tree() -> MarbleTree:
 		child.owner = _world
 		if child_name != "Items":
 			child.unique_name_in_owner = true
+	var tree_visual_batch: Node3D = Node3D.new()
+	tree_visual_batch.name = "TreeVisualBatch"
+	tree_visual_batch.set_script(TREE_VISUAL_BATCH_SCRIPT)
+	_world.add_child(tree_visual_batch)
 	_game.add_child(_world)
 	var main_menu_scene: PackedScene = load("res://src/window/window.tscn")
 	var main_menu: Node = main_menu_scene.instantiate()
@@ -50,10 +56,6 @@ func test_tree_size_is_configured_for_replication_instead_of_body_scale() -> voi
 
 func test_chop_progress_scales_with_tree_size() -> void:
 	var tree: MarbleTree = auto_free(MarbleTree.new())
-	var meshes: Array[MeshInstance3D] = []
-	for _i: int in range(11):
-		meshes.append(auto_free(MeshInstance3D.new()))
-	tree.meshes = meshes
 	tree.tree_size = 0.5
 
 	tree.chop(MarbleCharacter.INTERACT.RIGHT, [])
@@ -102,7 +104,7 @@ func test_chop_progress_is_available_only_as_an_object_verb() -> void:
 	assert_that(tree.get_object_verbs([Action.Verb.PICK_UP])).is_empty()
 
 
-func test_ready_updates_tree_size_collisions_and_chop_stage_visibility() -> void:
+func test_ready_updates_tree_size_collisions_and_batched_chop_stage() -> void:
 	var tree: MarbleTree = _create_tree()
 	tree.age.age = tree.maturity / 2.0
 	tree.update_visuals()
@@ -116,9 +118,36 @@ func test_ready_updates_tree_size_collisions_and_chop_stage_visibility() -> void
 	assert_float(tree.trunk_collision.position.y).is_equal_approx(2.5, 0.0001)
 	var warp_shape: SphereShape3D = tree.warp_detector_collision.shape as SphereShape3D
 	assert_float(warp_shape.radius).is_equal_approx(0.475, 0.0001)
-	assert_bool(tree.meshes[1].visible).is_false()
-	assert_bool(tree.meshes[2].visible).is_true()
 	assert_str(tree.label_3d.text).is_equal("Age:%.f\nWarp:%.f\nScale:%.2f" % [tree.age.age, tree.warp_speed, 0.5])
+	await get_tree().process_frame
+	var tree_visual_batch: Node = _world.get_node("TreeVisualBatch")
+	assert_bool(tree_visual_batch.get_parent() == _world).is_true()
+	assert_bool(_world.flora.get_node_or_null("TreeVisualBatch") == null).is_true()
+	assert_int(tree_visual_batch.call("get_trunk_stage_instance_count", 0)).is_equal(0)
+	assert_int(tree_visual_batch.call("get_trunk_stage_instance_count", 2)).is_equal(1)
+
+
+func test_batched_tree_visuals_use_the_grounded_tree_transform() -> void:
+	var tree: MarbleTree = _create_tree()
+	tree.position = Vector3(3.0, 2.0, 4.0)
+	tree.age.age = tree.maturity / 2.0
+	tree.update_visuals()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	assert_float(tree.tree_visuals.global_position.y).is_equal_approx(tree.global_position.y, 0.0001)
+	var tree_visual_batch: Node3D = _world.get_node("TreeVisualBatch") as Node3D
+	var trunk_multimesh: MultiMesh = tree_visual_batch.get("_trunk_multimeshes")[0]
+	var trunk_bounds: AABB = trunk_multimesh.custom_aabb
+	var tree_low_detail: bool = tree_visual_batch.get("_tree_low_detail")[tree]
+	var leaf_multimesh: MultiMesh = tree_visual_batch.get(
+		"_low_detail_leaf_multimesh" if tree_low_detail else "_leaf_multimesh"
+	)
+	var expected_leaf_origin: Vector3 = tree_visual_batch.global_transform.affine_inverse() \
+		* tree.get_leaf_global_transform(0).origin
+
+	assert_float(trunk_bounds.position.y).is_equal_approx(tree.global_position.y, 0.0001)
+	assert_bool(leaf_multimesh.custom_aabb.has_point(expected_leaf_origin)).is_true()
 
 
 func test_tree_size_changes_do_not_leak_between_instances() -> void:

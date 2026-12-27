@@ -48,6 +48,8 @@ func get_ground_y(x: float, z: float) -> float:
 
 func underworld_raiser(nodes: Array) -> void:
 	for n: Node3D in nodes:
+		if n.is_in_group(&"grounding_exempt"):
+			continue
 		if is_inside_tree() and n.get_multiplayer_authority() != multiplayer.get_unique_id():
 			continue
 

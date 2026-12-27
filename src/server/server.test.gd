@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 
 const ClientScene: PackedScene = preload("res://src/client/client.tscn")
 const MainMenuScene: PackedScene = preload("res://src/window/window.tscn")
+const TREE_VISUAL_BATCH_SCRIPT: Script = preload("res://src/tree/tree_visual_batch.gd")
 
 var _game: Node
 var _server: Server
@@ -29,6 +30,8 @@ func before_test() -> void:
 	_add_unique_child(_world, "Fauna")
 	_add_unique_child(_world, "Terra")
 	_add_unique_child(_world, "WarpMonuments")
+	var tree_visual_batch: Node3D = _add_unique_child(_world, "TreeVisualBatch", Node3D.new()) as Node3D
+	tree_visual_batch.set_script(TREE_VISUAL_BATCH_SCRIPT)
 	var items: Node3D = Node3D.new()
 	items.name = "Items"
 	_world.add_child(items)
@@ -872,9 +875,10 @@ func test_spawn_dispatch_creates_characters() -> void:
 func test_spawn_dispatch_routes_trees() -> void:
 	var character: MarbleCharacter = _create_test_spawner()
 	_server._spawn(character, ["spawn", "tree", "1", "0.5"])
+	var trees: Array[MarbleTree] = _get_flora_trees()
 
-	assert_int(_world.flora.get_child_count()).is_equal(1)
-	assert_object(_world.flora.get_child(0)).is_instanceof(MarbleTree)
+	assert_int(trees.size()).is_equal(1)
+	assert_object(trees[0]).is_instanceof(MarbleTree)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 
@@ -936,13 +940,22 @@ func test_tree_spawning_moves_candidates_away_from_existing_trees() -> void:
 	_world.flora.add_child(existing_tree)
 
 	_server._spawn_trees(1, character.position, 0.0, character)
+	var trees: Array[MarbleTree] = _get_flora_trees()
 
-	assert_int(_world.flora.get_child_count()).is_equal(2)
-	var spawned_tree: MarbleTree = _world.flora.get_child(1) as MarbleTree
+	assert_int(trees.size()).is_equal(2)
+	var spawned_tree: MarbleTree = trees[1]
 	assert_float(spawned_tree.position.distance_to(existing_tree.position)).is_greater_equal(5.0)
 
 	_server._spawn_trees(2, character.position, 0.5)
 
-	assert_int(_world.flora.get_child_count()).is_equal(4)
+	assert_int(_get_flora_trees().size()).is_equal(4)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+
+
+func _get_flora_trees() -> Array[MarbleTree]:
+	var trees: Array[MarbleTree] = []
+	for child: Node in _world.flora.get_children():
+		if child is MarbleTree:
+			trees.append(child)
+	return trees

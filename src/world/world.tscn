@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bod6lvq43qjsc" path="res://src/world/world.gd" id="1_f3sb7"]
 [ext_resource type="Script" uid="uid://bga3y3kuercqk" path="res://src/world/mesh_instance_3d.gd" id="2_bsf3i"]
+[ext_resource type="Script" path="res://src/tree/tree_visual_batch.gd" id="3_tree_visual_batch"]
 
 [sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_f3sb7"]
 properties/0/path = NodePath("Terrain:noise_seed")
@@ -66,6 +67,9 @@ unique_name_in_owner = true
 [node name="FloraSpawner" type="MultiplayerSpawner" parent="." unique_id=492482521]
 _spawnable_scenes = PackedStringArray("uid://c1e46m2pfqiji", "uid://damvmfs7dqebu", "uid://cxp2l820hl2q8", "uid://ccubaycjp0spr", "uid://qhpn0xnkgnm7", "uid://du6jyqw1yoah8", "uid://di4ln3kjrvrgq", "uid://sf7d74xprx6i", "uid://c7dkw1hur7lwg")
 spawn_path = NodePath("../Flora")
+
+[node name="TreeVisualBatch" type="Node3D" parent="."]
+script = ExtResource("3_tree_visual_batch")
 
 [node name="Fauna" type="Node3D" parent="." unique_id=727120612]
 unique_name_in_owner = true

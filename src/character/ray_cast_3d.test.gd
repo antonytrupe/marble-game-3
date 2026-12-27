@@ -14,10 +14,12 @@ func test_highlight_sets_and_clears_shader_intensity() -> void:
 
 	ray_cast._set_highlight(mesh, 0.75)
 	assert_float(material.get_shader_parameter("intensity")).is_equal_approx(0.75, 0.0001)
+	assert_bool(mesh.visible).is_true()
 
 	ray_cast.set("last_target", mesh)
 	ray_cast._clear_highlight()
 	assert_float(material.get_shader_parameter("intensity")).is_equal_approx(0.0, 0.0001)
+	assert_bool(mesh.visible).is_false()
 	assert_that(ray_cast.get("last_target")).is_null()
 
 
