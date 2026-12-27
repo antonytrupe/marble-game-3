@@ -3,3 +3,13 @@ SENTIENT,name,Became Sentient
 SENTIENT,description,Became Sentient
 GODHOOD,name,You're a god
 GODHOOD,description,Now what?
+PLAYER,name,Player
+PLAYER,description,Played the live version of Marble Game 3.
+BODY_COUNT_2,name,Body Hopper
+BODY_COUNT_2,description,Switched to 2 different characters.
+BODY_COUNT_5,name,Many Bodies
+BODY_COUNT_5,description,Switched to 5 different characters.
+BODY_COUNT_10,name,Character Collector
+BODY_COUNT_10,description,Switched to 10 different characters.
+BODY_COUNT_25,name,Marble Multiverse
+BODY_COUNT_25,description,Switched to 25 different characters.

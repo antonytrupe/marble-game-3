@@ -1,3 +1,8 @@
 ﻿"api_name (required, unique; the name your game passes to the API)",setid (optional; the id of a set that already exists),"permission (one of Client, GameServer, OfficialGameServer)",spoiler (true or false),archived (true or false),"progress_stat_name (optional; the name of a stat that already exists, blank for no progress bar)","progress_stat_min (number, no lower than the stat's own min)","progress_stat_max (number, above min and no higher than the stat's own max)"
-SENTIENT,,OfficialGameServer,false,false,,0,0
-GODHOOD,,OfficialGameServer,false,false,,0,0
+SENTIENT,,GameServer,false,false,,0,0
+GODHOOD,,GameServer,false,false,,0,0
+PLAYTESTER,,GameServer,false,false,,0,0
+BODY_COUNT_2,,GameServer,false,false,body_count,0,2
+BODY_COUNT_5,,GameServer,false,false,body_count,0,5
+BODY_COUNT_10,,GameServer,false,false,body_count,0,10
+BODY_COUNT_25,,GameServer,false,false,body_count,0,25
